@@ -3,8 +3,10 @@
 Run from the repo root: python -I tools/hooks/test_claude_hooks.py (docs/architecture/build.md, Claude Code hooks)
 """
 
+import functools
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -593,16 +595,8 @@ class OwnRepo(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name).resolve()
-        self.git("init", "-q", "-b", "main")
-        self.git("config", "user.name", "Test")
-        self.git("config", "user.email", "test@example.com")
-        self.git("config", "core.autocrlf", "false")
-        self.write("tools/hooks/claude_hooks.py", SCRIPT.read_text(encoding="utf-8"))
-        self.write("src/a.cpp", "int a;")
-        self.write("tests/a_test.cpp", "// a")
-        self.commit("start")
-        self.git("checkout", "-q", "-b", "feature")
+        self.root = Path(folder.name).resolve() / "repo"
+        shutil.copytree(start_repo().name, self.root)
 
     def git(self, *arguments):
         subprocess.run(["git", "-C", str(self.root), *arguments], check=True, capture_output=True)
@@ -631,6 +625,46 @@ class OwnRepo(unittest.TestCase):
         result = self.run_copy("commands", {"command": f'git add -A && git commit -m "{message}"'})
         self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
         return result.stderr
+
+
+# The repo each of those tests starts from, built once and copied: building one takes 8 git calls, about ten times a
+# copy's time. Its folder goes when the tests' process ends.
+@functools.cache
+def start_repo():
+    folder = tempfile.TemporaryDirectory()
+    made = OwnRepo()
+    made.root = Path(folder.name).resolve()
+    made.git("init", "-q", "-b", "main")
+    made.git("config", "user.name", "Test")
+    made.git("config", "user.email", "test@example.com")
+    made.git("config", "core.autocrlf", "false")
+    made.write("tools/hooks/claude_hooks.py", SCRIPT.read_text(encoding="utf-8"))
+    made.write("src/a.cpp", "int a;")
+    made.write("tests/a_test.cpp", "// a")
+    made.commit("start")
+    made.git("checkout", "-q", "-b", "feature")
+    return folder
+
+
+# What one test does to its repo reaches no other test's.
+class RepoCopies(OwnRepo):
+    def test_a_repo_is_not_shared(self):
+        self.write("src/a.cpp", "int changed;")
+        self.commit("changed")
+        other = OwnRepo()
+        self.addCleanup(other.doCleanups)
+        other.setUp()
+        self.assertEqual((other.root / "src/a.cpp").read_text(encoding="utf-8"), "int a;")
+        self.assertEqual(self.said(other, "log", "--all", "--format=%s"), "start")
+        self.assertEqual(self.said(other, "branch", "--show-current"), "feature")
+        self.assertEqual(self.said(other, "status", "--porcelain"), "")
+
+    def test_it_is_built_once(self):
+        self.assertIs(start_repo(), start_repo())
+
+    def said(self, repo, *arguments):
+        return subprocess.run(["git", "-C", str(repo.root), *arguments], check=True, capture_output=True,
+                              text=True).stdout.strip()
 
 
 # Tests before code (CLAUDE.md rule 3).

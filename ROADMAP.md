@@ -482,7 +482,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
 - [x] A shared tool plants bugs, side by side, with no real file touched; five verdicts (`plant-tool`, `bug-planting.md`)
 - [ ] Tests and builds as quick as they can be, each step planned by itself
-  - [ ] The hook tests' git repo built once and copied for each test, in place of about 8 `git` calls each
+  - [x] The hook tests' git repo built once and copied for each test (`hook-repo-copied`)
   - [ ] The tests side by side, C++ and Python, the longest first, a temp folder each
   - [ ] The longest tests split up (`testForest`, `testDemoGame`), as the suite can't be quicker than its longest
   - [ ] A faster linker (`lld`) for every build; the user checks that the games play the same
