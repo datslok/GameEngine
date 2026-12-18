@@ -5,8 +5,8 @@ tools/hooks/test_claude_hooks.py.
 Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSON on stdin.
   commands      PreToolUse, Bash and PowerShell: forbidden flags, sed -i on the repo's files, commits on main,
                 merging or pushing with files uncommitted, costly runs; saves uncommitted work before a command
-                throws it away; before a commit, code without a changed test, and a reminder naming facts (names,
-                numbers, links) gone from every doc
+                throws it away; before a commit, code without a changed test or without ROADMAP.md, and a reminder
+                naming facts (names, numbers, links) gone from every doc
   tests-first   PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit
   makefile      PreToolUse, Edit and Write: forbidden flags written into the Makefile
   line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
@@ -102,6 +102,11 @@ TEST_CODE = re.compile(r"tests/.+\.(cpp|h)$|tools/(.+/)?test_[^/]+\.py$")
 
 # What a commit message says, with the reason, when its code changes nothing a test could see.
 NO_NEW_TESTS = "No new tests:"
+
+# What a commit message says, with the reason, when its code belongs to no roadmap line. A reason starts with a letter or
+# digit, so a closing quote or a copied "<why>" is none.
+NO_ROADMAP_LINE = "No roadmap line:"
+NO_ROADMAP_REASON = re.compile(re.escape(NO_ROADMAP_LINE) + r"[ \t]*\w")
 
 # The most files a refusal names.
 MOST_FILES_NAMED = 5
@@ -445,6 +450,17 @@ def unnamed_reason_problem(command, branch, reason, messages):
             f"If a test changed after all, drop the reason: git config --unset branch.{branch}.noNewTests")
 
 
+# Why a commit must not leave the roadmap out, or None (CLAUDE.md rule 2: new work goes on it before its code, and each
+# step's commit ticks or rewrites its line). `changed` holds the commit's paths, `line` its command, message included.
+def roadmap_problem(changed, line):
+    code = [path for path in changed if is_tested_code(path)]
+    if not code or "ROADMAP.md" in changed or NO_ROADMAP_REASON.search(line):
+        return None
+    return (f"This commit changes code ({', '.join(code[:MOST_FILES_NAMED])}) but not ROADMAP.md: tick or rewrite the "
+            f"step's line, or add one first (CLAUDE.md rule 2). Only for a small fix no line describes, give the reason "
+            f"in the message: \"{NO_ROADMAP_LINE} <why>\".")
+
+
 # The facts in a doc's text (BACKTICKED, LINK, NUMBER), each once, in the order first met; code blocks count too.
 def doc_facts(text):
     facts = {}
@@ -724,7 +740,10 @@ def git_problem(line, names):
         return problem
     possible = next(on for _, name, _, on in git_commands_on_branches(line, branch, branches) if name == "commit")
     commits_on = branch if branch in possible else min(possible)
-    return check_tests_first([path for path in changed if is_tested_code(path)], changed, commits_on, line)
+    problem = check_tests_first([path for path in changed if is_tested_code(path)], changed, commits_on, line)
+    if problem is None and not merging:  # a merge's commits brought their lines already
+        problem = roadmap_problem(changed, line)
+    return problem
 
 
 # The commands check: refuses what must not run, saves work about to be thrown away, asks before costly runs; before a
