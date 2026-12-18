@@ -1,6 +1,6 @@
 # Docs index
 
-Every doc, one line each. A doc missing here fails the docs test.
+Every doc, one line each. A doc missing here fails the docs check.
 
 ## Reference
 
@@ -25,6 +25,7 @@ Each file's `Covers:` line names the code it describes (the pre-commit reminder 
 | Build | `docs/architecture/build.md` (makefile, the two builds, shaders, dependencies, packaging) |
 | Engine | `docs/architecture/engine-core.md` (loop, ticks, determinism, jobs, entities, input), `docs/architecture/game-interface.md` (the `Game` hooks, the frame description, culling, debug drawing, render stats), `docs/architecture/debug-views.md` (debug drawing, F4), `docs/architecture/settings-and-commands.md` (settings file, F5, presets, commands, launch options) |
 | Testing | `docs/architecture/testing.md` (golden images, GPU tests of shader libraries) |
+| Checks before a commit | `docs/architecture/docs-check.md` (the docs kept true and small), `docs/architecture/personal-check.md` (personal details kept out) |
 | Renderer | `docs/architecture/renderer.md` (pass order, `VulkanRenderer`), `docs/architecture/renderer-sdl-conventions.md` (kept from SDL_GPU), `docs/architecture/gpu-scene.md`, `docs/architecture/depth.md`, `docs/architecture/gpu-driven.md`, `docs/architecture/mesh-clusters.md`, `docs/architecture/twig-drawing.md`, `docs/architecture/gpu-timing.md` |
 | Lights and shadows | `docs/architecture/lights.md`, `docs/architecture/clustered-shading.md`, `docs/architecture/lights-and-shadow-atlas.md`, `docs/architecture/sun-shadows.md` (cascades, contact shadows), `docs/architecture/virtual-shadows.md` (the sun's virtual shadow maps, phase 21 stage 4), `docs/architecture/virtual-shadow-rays.md` (their soft shadows, 4d) |
 | Surfaces | `docs/architecture/shading.md` (BRDF, normal maps, clear coat), `docs/architecture/parallax-and-grounds.md`, `docs/architecture/glass.md` |

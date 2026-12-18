@@ -84,6 +84,7 @@ Everything else is in `external/`. Only DLSS's DLLs need fetching.
    ```
 
 3. `git clone https://github.com/datslok/GameEngine.git` and `cd GameEngine` (the repository keeps its first name).
+   - To commit to it: `git config core.hooksPath tools/githooks` (needs a real Python), so each commit's docs and personal details are checked.
 4. Optional, needing a real Python:
    - DLSS on RTX GPUs: `python tools/fetch_streamline.py` (about 276 MB).
    - The forest's scanned assets: `python tools/fetch_forest_assets.py` (45 CC0 assets, about 270 MB; without them its ground is plain colours).

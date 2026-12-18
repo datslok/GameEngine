@@ -1,6 +1,6 @@
 # Forest
 
-Covers: `src/games/forest/forest_game`, `src/games/forest/forest_terrain`, `src/games/forest/forest_ground`, `src/games/forest/forest_sway`, `src/games/forest/structures`, `src/games/forest/structure_seams`, `src/games/forest/bastion`
+Covers: `src/games/forest/forest_game`, `src/games/forest/forest_terrain`, `src/games/forest/forest_ground`, `src/games/forest/forest_sway`, `src/games/forest/structures`, `src/games/forest/structure_seams`, `src/games/forest/bastion`, `tools/fetch_forest_assets.py`
 
 `ForestGame` (`--game forest`, title "Forest"): a jungle valley at a scale meant to be felt. Rules for working here: `src/games/forest/CLAUDE.md`; research: `docs/research/JUNGLE.md`. North is -z.
 

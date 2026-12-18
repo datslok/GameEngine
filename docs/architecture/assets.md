@@ -1,6 +1,6 @@
 # Assets
 
-Covers: `src/assets/asset_manager`, `src/assets/obj_loader`, `src/assets/gltf_loader`, `src/assets/image_loader`, `src/assets/cgltf.cpp`, `src/scene/asset_handles.h`, `src/scene/image_data.h`, `src/scene/model`, `src/assets/texture_cooking`, `src/core/block_compression`
+Covers: `src/assets/asset_manager`, `src/assets/obj_loader`, `src/assets/gltf_loader`, `src/assets/image_loader`, `src/assets/cgltf.cpp`, `src/scene/asset_handles.h`, `src/scene/image_data.h`, `src/scene/model`, `src/assets/texture_cooking`, `src/core/block_compression`, `tools/make_glb_demo.py`
 
 What the game loads or makes on the CPU, and how it reaches the GPU. Folder rules (UV origin, flips, caching keys, layering): `src/assets/CLAUDE.md`. Materials: [materials.md](materials.md). Meshes and their render format: [meshes.md](meshes.md).
 

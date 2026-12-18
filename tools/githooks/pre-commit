@@ -1,0 +1,5 @@
+#!/bin/sh
+# Keeps personal details out of every line a commit adds (docs/architecture/personal-check.md), then the docs true
+# and small (docs/architecture/docs-check.md).
+python -I tools/personal_check.py staged || exit 1
+exec python -I tools/docs_check.py
