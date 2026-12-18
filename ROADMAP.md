@@ -478,6 +478,8 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [ ] Forbidden flags refused only in a command that builds, not in text naming one beside "makefile"
 - [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes
 - [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
+  - [ ] Planted bugs run side by side, each in its own copy of the code, never the real file
+  - [ ] The hook tests' git repo built once and copied for each test, in place of about 8 `git` calls each
 - [ ] The suite runs the Python tests too, and only the docs check when only docs changed
 - [ ] Decide: LF line endings everywhere, in place of CRLF
 
