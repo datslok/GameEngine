@@ -344,6 +344,113 @@ class EndToEnd(unittest.TestCase):
             sleeper.wait()
 
 
+# A question for the user waits until plan-change was loaded this session.
+class Decisions(unittest.TestCase):
+    QUESTION = "Found it.\n\n**Decision needed:** A or B?"
+    LOADED = json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "text", "text": "Loading."},
+        {"type": "tool_use", "name": "Skill", "input": {"skill": "plan-change"}}]}})
+    TYPED = json.dumps({"type": "user", "message": {"content": "<command-name>/plan-change</command-name>"}})
+
+    # Runs the check on a session's log of these lines (None: no such file), ending with `reply`.
+    def stop(self, reply, lines=(), **event):
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "session.jsonl"
+            if lines is not None:
+                log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return run_hook("decisions", {"transcript_path": str(log), "last_assistant_message": reply, **event})
+
+    def assertHeld(self, result):
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("plan-change", result.stderr)
+
+    def assertPasses(self, result):
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_question_without_the_skill_is_held(self):
+        self.assertHeld(self.stop(self.QUESTION))
+        self.assertHeld(self.stop("Decision needed: mistake at 3. A or B?"))
+        self.assertHeld(self.stop("## Decision needed: A or B?"))
+
+    def test_loading_the_skill_opens_it(self):
+        self.assertPasses(self.stop(self.QUESTION, [self.LOADED]))
+        self.assertPasses(self.stop(self.QUESTION, [self.TYPED]))
+
+    # Another skill, the skill only named, or a tool's result quoting the command is no load.
+    def test_what_is_no_load(self):
+        other = self.LOADED.replace('"plan-change"', '"add-test"')
+        named = json.dumps({"type": "user", "message": {"content": "what does plan-change do?"}})
+        quoted = json.dumps({"type": "assistant", "message": {"content": "<command-name>/plan-change</command-name>"}})
+        self.assertHeld(self.stop(self.QUESTION, [other, named, quoted]))
+
+    def test_replies_without_the_heading_pass(self):
+        self.assertPasses(self.stop("All done."))
+        self.assertPasses(self.stop('Questions are headed "Decision needed:" in every reply.'))
+
+    def test_a_turn_is_held_once(self):
+        self.assertPasses(self.stop(self.QUESTION, stop_hook_active=True))
+
+    # Lines that can't be read, or hold something unexpected, are passed over; a missing log holds no load.
+    def test_damaged_logs(self):
+        damaged = ["{half a li", "[]", "3", '{"type": "user", "message": null}', '{"message": {"content": ["text"]}}']
+        self.assertHeld(self.stop(self.QUESTION, damaged))
+        self.assertPasses(self.stop(self.QUESTION, damaged + [self.LOADED]))
+        self.assertHeld(self.stop(self.QUESTION, None))
+
+
+# Mistakes awaiting the user's answer, told at a session's start to both Claude and the user.
+class SessionStart(unittest.TestCase):
+    def test_waiting_mistakes_are_told(self):
+        told = claude_hooks.session_start_message(["docs/MISTAKES.md:9, count 3: A", "docs/MISTAKES.md:12, count 5: B"])
+        self.assertIn("docs/MISTAKES.md:9, count 3: A", told)
+        self.assertIn("docs/MISTAKES.md:12, count 5: B", told)
+        self.assertIn("Decision needed: mistake at", told)
+
+    def test_nothing_waiting_says_nothing(self):
+        self.assertIsNone(claude_hooks.session_start_message([]))
+
+
+# The session-start hook whole, on a repo with its own mistakes table.
+class SessionStartHook(unittest.TestCase):
+    def start(self, last_cell):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path in ["tools/hooks/claude_hooks.py", "tools/docs_check.py"]:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes((claude_hooks.REPO_ROOT / path).read_bytes())
+            (root / "docs").mkdir()
+            (root / "docs/MISTAKES.md").write_text(
+                f"| Mistake | Count | Last | Prevents |\n|---|---|---|---|\n| Left running | 3 | Dec 1 | {last_cell} |\n",
+                encoding="utf-8")
+            result = subprocess.run([sys.executable, "-I", str(root / "tools/hooks/claude_hooks.py"), "session-start"],
+                                    input='{"source": "startup"}', capture_output=True, text=True, timeout=60,
+                                    cwd=root / "docs")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_a_waiting_mistake_reaches_both(self):
+        told = self.start("a rule")
+        self.assertIn("Left running", told)
+        output = json.loads(told)
+        self.assertIn("Left running", output.get("systemMessage", ""))
+        self.assertEqual(output["hookSpecificOutput"]["hookEventName"], "SessionStart")
+        self.assertIn("Left running", output["hookSpecificOutput"]["additionalContext"])
+
+    def test_an_answered_one_is_silent(self):
+        self.assertEqual(self.start("at 3 the user approved").strip(), "")
+
+
+# Every check the settings run exists in the script, at the event it is written for.
+class Registered(unittest.TestCase):
+    def test_settings(self):
+        settings = json.loads((claude_hooks.REPO_ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+        registered = {(event, hook["command"].rsplit(" ", 1)[-1]) for event, groups in settings["hooks"].items()
+                      for group in groups for hook in group["hooks"] if "claude_hooks.py" in hook["command"]}
+        self.assertIn(("Stop", "decisions"), registered)
+        self.assertIn(("SessionStart", "session-start"), registered)
+        self.assertEqual({check for _, check in registered}, set(claude_hooks.CHECKS))
+
+
 # Which paths are code a test comes before, and which are tests.
 class CodeAndTests(unittest.TestCase):
     def test_code(self):

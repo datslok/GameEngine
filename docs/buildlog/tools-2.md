@@ -109,3 +109,8 @@
   - **Every code commit, not once a branch:** over the last 100 merges, 16 of 102 code commits left the roadmap out, whole stages among them; once a branch would have caught 6 of 82 branches.
   - **An exception with its reason,** which Caracal's check lacks: several of the 16 were small fixes, where the rule alone would ask for a pointless edit.
   - **Planted bugs caught: 12 of 12.**
+- `decision-hooks` (Dec 18 2026): a question for the user held until `plan-change` is loaded; mistakes awaiting an answer told at a session's start. Both from Caracal; how they work: `docs/architecture/build.md`.
+  - **Why:** four questions had been asked since the skill was written, and one, about the hooks' order, without it. Nothing awaits an answer here yet; in Caracal four proposals sat unseen in the table.
+  - **Unlike Caracal:** the heading counts only where it opens a line, so a reply about the rule isn't held; "mistake at 3" questions are held too, as they offer options.
+  - **The reply from the event, not the log,** which Claude Code's docs say may lag (code.claude.com/docs/en/hooks). Reading our largest log, 26 MB, took 0.06 s.
+  - **Planted bugs caught: 17 of 17,** three not at first: the test crashed on them instead of failing.
