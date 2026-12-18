@@ -93,3 +93,9 @@
   - **The reason for an exception** lives in git's own settings for the branch: tried, it follows a rename and goes with a deleted branch, where a file would have opened later work.
   - **Others:** TDD Guard (github.com/nizos/tdd-guard) blocks Claude's edits too, but reads a test reporter's results; ours are one C++ program, where a test of a missing function fails by not compiling. Qt's commit policy (wiki.qt.io/Commit_Policy) asks for the reason when no test is added.
   - **Planted bugs caught: 17 of 17,** one missed at first: another branch's merged tests counted as this one's, which no test held. About 0.2 s an edit of code, 0.07 s of anything else.
+- `refused-commands` (Dec 18 2026): `sed -i` on the repo's files, any commit on `main`, and merging or pushing with files uncommitted refused; work about to be thrown away saved first.
+  - **The user's choice, B:** save, then allow. Caracal refuses such a command only in a chain, which would not have stopped our two losses: a checkout run alone, over other work in the same file. Refusing it alone too would have asked the user at each failed experiment.
+  - **Others:** destructive_command_guard (github.com/Dicklesworthstone/destructive_command_guard) blocks these for coding agents; Jujutsu (github.com/jj-vcs/jj) saves the working copy at every command, which this follows.
+  - **Docs commits on `main`,** allowed on Nov 23 as the user's practice, are refused now: 23 direct commits in November up to the 24th and none since, and one had broken the docs test there.
+  - **Beyond Caracal's parser:** `xargs sed -i` and `find -exec sed -i`, loops and groups, a plain `git checkout main && git commit`, other repos let through, `git checkout file` without `--`.
+  - **Planted bugs caught: 40 of 40,** six not at first: five weak tests, and a real gap, `git checkout main -- && git commit` getting past the rule for `main`.

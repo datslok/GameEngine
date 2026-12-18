@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -74,32 +75,161 @@ class ForbiddenFlags(unittest.TestCase):
         self.assertIsNone(claude_hooks.forbidden_flags_in_makefile("E:/r/src/a.cpp", "// -ffast-math\n"))
 
 
-class MainBranch(unittest.TestCase):
-    # Code changes committed straight onto main skip the branch flow (CLAUDE.md rule 9).
-    def test_code_commit_on_main_is_blocked(self):
-        self.assertIsNotNone(claude_hooks.main_branch_problem('git commit -m "x"', "main", False,
-                                                             ["src/a.cpp", "ROADMAP.md"]))
+# A command line as the programs it runs, their words without quotes.
+class CommandLines(unittest.TestCase):
+    def programs(self, line):
+        return [command.words for command in claude_hooks.commands_run(line)]
 
-    # Markdown-only commits on main are the user's practice for docs touch-ups.
-    def test_docs_commit_on_main_passes(self):
-        self.assertIsNone(claude_hooks.main_branch_problem('git commit -m "x"', "main", False,
-                                                          ["ROADMAP.md", "docs/a.md"]))
+    # Quoted text stays one word, so nothing inside a message counts as a command.
+    def test_quotes(self):
+        self.assertEqual(self.programs('git commit -m "a; git push" && ls \'b c\''),
+                         [["git", "commit", "-m", "a; git push"], ["ls", "b c"]])
+        self.assertEqual(self.programs("git commit -m @'\nit's; git push\n'@\ngit status"),
+                         [["git", "commit", "-m", "it's; git push"], ["git", "status"]])
+
+    # A heredoc's body runs nothing; what follows its opening word on the line does.
+    def test_heredocs(self):
+        self.assertEqual(self.programs("python - <<'PY' && git push\ngit commit\nPY\nls"),
+                         [["python", "-"], ["git", "push"], ["ls"]])
+
+    # A comment runs nothing, and its apostrophe opens no quote.
+    def test_comments(self):
+        self.assertEqual(self.programs("# don't\ngit push # it's done\nls"), [["git", "push"], ["ls"]])
+
+    # Programs inside loops, groups and wrappers, after a call operator, a variable or a lone &.
+    def test_words_before_a_program(self):
+        for line in ["(git push)", "{ git push; }", "for f in a; do git push; done", "if true; then git push; fi",
+                     "timeout 60 git push", "nice -n 10 git push", "X=1 git push", '& "git.exe" push', "ls & git push",
+                     "ls 2>&1 | git push", "git \\\n push"]:
+            found = [command for command in claude_hooks.commands_run(line) if command.program == "git"]
+            self.assertEqual([command.words[1:] for command in found], [["push"]], line)
+
+    # A find's escaped brackets and ending belong to it.
+    def test_escaped_brackets(self):
+        self.assertEqual(len(self.programs("find . \\( -name a \\) -exec sed -i s/a/b/ {} \\;")), 1)
+
+    # Only && says the command before worked, also when the line breaks after it.
+    def test_after_success(self):
+        commands = claude_hooks.commands_run("a && b &&\nc; d || e | f")
+        self.assertEqual([command.after_success for command in commands], [False, True, True, False, False, False])
+
+
+# sed -i turned CRLF files into LF twice (docs/MISTAKES.md).
+class SedInPlace(unittest.TestCase):
+    def test_repo_files_are_refused(self):
+        root = claude_hooks.REPO_ROOT.as_posix()
+        for command in ["sed -i 's/a/b/' src/a.cpp", "sed -i.bak s/a/b/ src/a.cpp", "sed -Ei 's/a b/c/' \"src/a.cpp\"",
+                        "sed --in-place -e s/a/b/ src/a.cpp", "cd src && sed -i s/a/b/ a.cpp", f"sed -i s/a/b/ {root}/a.md",
+                        f"sed -i s/a/b/ /{root[0].lower()}{root[2:]}/a.md", "for f in src/*; do sed -i s/a/b/ $f; done",
+                        "grep -rl a src | xargs sed -i s/a/b/", "grep -rl a src | xargs -n 1 sed -i s/a/b/",
+                        "find src -name '*.cpp' -exec sed -i s/a/b/ {} +"]:
+            self.assertIsNotNone(claude_hooks.sed_in_place(command), command)
+
+    def test_reading_and_files_elsewhere_pass(self):
+        for command in ["sed -n 1,5p src/a.cpp", "sed 's/-i/b/' src/a.cpp", "sed -e s/i/j/ src/a.cpp > /c/Temp/b",
+                        "sed -i 's/a/b/' C:/Temp/a.txt", "sed -i s/a/b/ /c/Temp/a.txt", "cd /c/Temp && sed -i s/a/b/ a.txt",
+                        "find /c/Temp -name '*.txt' -exec sed -i s/a/b/ {} +", 'git commit -m "no sed -i src/a.cpp"',
+                        "grep 'sed -i' src/a.cpp", "ls | xargs sed -n 1p"]:
+            self.assertIsNone(claude_hooks.sed_in_place(command), command)
+
+
+# Nothing is committed on main but the end of a merge (CLAUDE.md rule 9), docs included.
+class MainBranch(unittest.TestCase):
+    def problem(self, line, branch="main", merging=False):
+        return claude_hooks.main_branch_problem(line, branch, merging, {"main", "feature"})
+
+    def test_commits_on_main_are_refused(self):
+        for line in ['git commit -m "x"', "git add -A && git commit -m x", "git -c a.b=c commit -m x", "git revert HEAD",
+                     "git cherry-pick abc"]:
+            self.assertIsNotNone(self.problem(line), line)
 
     # Finishing a merge (after resolving conflicts) commits on main legitimately.
     def test_commit_finishing_a_merge_passes(self):
-        self.assertIsNone(claude_hooks.main_branch_problem("git commit --no-edit", "main", True, ["src/a.cpp"]))
+        self.assertIsNone(self.problem("git commit --no-edit", merging=True))
 
-    # Feature branches commit freely.
-    def test_commit_on_feature_branch_passes(self):
-        self.assertIsNone(claude_hooks.main_branch_problem('git commit -m "x"', "claude-hooks", False, ["src/a.cpp"]))
+    def test_feature_branch_passes(self):
+        self.assertIsNone(self.problem('git commit -m "x"', "feature"))
+        self.assertIsNone(self.problem("git merge main", "feature"))
 
     # Merges into main keep the branch visible in history.
-    def test_merge_without_no_ff_is_blocked(self):
-        self.assertIsNotNone(claude_hooks.main_branch_problem("git merge claude-hooks", "main", False, []))
-        self.assertIsNone(claude_hooks.main_branch_problem("git merge --no-ff claude-hooks -F msg.txt", "main",
-                                                          False, []))
-        self.assertIsNone(claude_hooks.main_branch_problem("git merge --abort", "main", True, []))
-        self.assertIsNone(claude_hooks.main_branch_problem("git merge main", "claude-hooks", False, []))
+    def test_merge_without_no_ff_is_refused(self):
+        self.assertIsNotNone(self.problem("git merge feature"))
+        self.assertIsNotNone(self.problem('git merge feature -m "no --no-ff here"'))
+        for line in ["git merge --no-ff feature -F msg.txt", "git merge --abort", "git merge-base main feature"]:
+            self.assertIsNone(self.problem(line), line)
+
+    # A branch made or left earlier in the line counts, surely only through a chain of &&: after ; or a line break
+    # the commit runs even when the switch failed.
+    def test_switches_in_the_line(self):
+        for line in ["git checkout -b x && git commit -m x", "git switch -c x && git add -A && git commit -m x",
+                     "git checkout feature && git commit -m x"]:
+            self.assertIsNone(self.problem(line), line)
+        for line in ["git checkout -b x; git commit -m x", "git checkout -b x\ngit commit -m x",
+                     "git checkout feature && ls; git commit -m x"]:
+            self.assertIsNotNone(self.problem(line), line)
+        for line in ["git checkout main && git commit -m x", "git switch main; git commit -m x",
+                     "git checkout main && git merge feature", "git checkout main -- && git commit -m x"]:
+            self.assertIsNotNone(self.problem(line, "feature"), line)
+        self.assertIsNone(self.problem("git checkout main -- a.md && git commit -m x", "feature"))
+
+    # Another repo's main is not ours.
+    def test_other_repos_pass(self):
+        self.assertIsNone(self.problem("git -C /c/Temp/x commit -m x"))
+        self.assertIsNone(self.problem("cd C:/Temp/x && git commit -m x"))
+
+
+# A merge or push while files are uncommitted leaves their work out.
+class UncommittedFiles(unittest.TestCase):
+    def test_merge_and_push_are_refused(self):
+        for line in ["git push origin main", "git merge --no-ff x", "git commit -m x; git push", "git push && git commit -m x",
+                     "git commit -m x | tail -1 && git push"]:
+            self.assertIn("src/a.cpp", claude_hooks.uncommitted_problem(line, ["src/a.cpp"]) or "", line)
+
+    def test_passing(self):
+        for line in ["git commit -m x && git push", "git merge --abort", "git merge --continue", "git status",
+                     "git push origin --delete x", "git push -d origin x", 'git commit -m "git push"']:
+            self.assertIsNone(claude_hooks.uncommitted_problem(line, ["src/a.cpp"]), line)
+        self.assertIsNone(claude_hooks.uncommitted_problem("git push", []))
+
+
+# Which commands throw uncommitted work away.
+class Discarding(unittest.TestCase):
+    def discards(self, line):
+        known = {"main", "HEAD", "HEAD~1", "abc123"}
+        return [command.text for command in claude_hooks.discarding_commands(line, known.__contains__)]
+
+    def test_discarding(self):
+        for line in ["git checkout -- src/a.cpp", "git checkout src/a.cpp", "git checkout .", "git checkout HEAD src/a.cpp",
+                     "git checkout HEAD~1 -- src/a.cpp", "git checkout -f main", "git -C E:/Code/GameEngine checkout -- a",
+                     "git restore src/a.cpp", "git restore --staged --worktree a", "git restore -SW a", "git stash",
+                     "git stash push -u", "git stash pop", "git stash drop", "git stash clear", "git reset --hard",
+                     "git reset --hard HEAD~1", "git reset --merge", "git clean -fd", "git switch -f main",
+                     "git switch --discard-changes main"]:
+            if "GameEngine" in line:
+                line = line.replace("E:/Code/GameEngine", claude_hooks.REPO_ROOT.as_posix())
+            self.assertEqual(len(self.discards(line)), 1, line)
+
+    def test_keeping(self):
+        for line in ["git checkout main", "git checkout -b x", "git checkout -b x main", "git checkout abc123", "git switch main",
+                     "git checkout -", "git restore --staged a", "git restore -S a", "git stash list", "git stash show -p",
+                     "git reset", "git reset HEAD a", "git reset --soft HEAD~1", "git clean -n", "git clean -nd",
+                     "git clean --dry-run -d", "git -C /c/Temp/x reset --hard", 'git commit -m "git reset --hard"']:
+            self.assertEqual(self.discards(line), [], line)
+
+    # In a chain the save would miss what the line itself wrote before; a cd writes nothing.
+    def test_chains_are_refused(self):
+        never = lambda word: False
+        for line in ["git stash && make && git stash pop", "echo a > b; git checkout -- b", "git reset --hard | tail -1"]:
+            self.assertIsNotNone(claude_hooks.discarding_problem(line, never), line)
+        for line in ["git stash", f"cd {claude_hooks.REPO_ROOT.as_posix()} && git checkout -- b", "make && git status"]:
+            self.assertIsNone(claude_hooks.discarding_problem(line, never), line)
+
+    # Ignored files (settings.cfg, the forest's assets) are in no save, so clean may not take them.
+    def test_cleaning_ignored_files_is_refused(self):
+        never = lambda word: False
+        for line in ["git clean -fdx", "git clean -fX", "cd src && git clean -xf"]:
+            self.assertIn("ignored", claude_hooks.discarding_problem(line, never) or "", line)
+        self.assertIsNone(claude_hooks.discarding_problem("git clean -fd", never))
 
 
 class LineEndings(unittest.TestCase):
@@ -232,8 +362,8 @@ class CodeAndTests(unittest.TestCase):
             self.assertFalse(claude_hooks.is_test(path), path)
 
 
-# Tests before code, in a repo of its own holding a copy of the script, on a branch `feature` off `main`.
-class TestsFirst(unittest.TestCase):
+# A repo of its own holding a copy of the script, on a branch `feature` off `main`, for the checks that ask git.
+class OwnRepo(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -276,6 +406,9 @@ class TestsFirst(unittest.TestCase):
         self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
         return result.stderr
 
+
+# Tests before code (CLAUDE.md rule 3).
+class TestsFirst(OwnRepo):
     # Code, existing or new, is refused on a fresh branch; everything else is let through.
     def test_code_refused_without_a_test(self):
         reason = self.assertEdit("src/a.cpp", refused=True)
@@ -395,6 +528,148 @@ class TestsFirst(unittest.TestCase):
     def test_commit_catches_a_new_file(self):
         self.write("src/new/b.cpp", "int b;")
         self.assertIn("src/new/b.cpp", self.assertCommit("b", refused=True))
+
+
+# The refusals that ask git, and the save before work is thrown away.
+class RefusedCommands(OwnRepo):
+    def run_line(self, line):
+        return self.run_copy("commands", {"command": line})
+
+    def assertLine(self, line, refused):
+        result = self.run_line(line)
+        self.assertEqual(result.returncode, 2 if refused else 0, line + ": " + result.stderr)
+        return result.stderr
+
+    def saves(self):
+        listed = subprocess.run(["git", "-C", str(self.root), "for-each-ref", "--format=%(refname)", "refs/discarded"],
+                                check=True, capture_output=True, text=True).stdout
+        return listed.split()
+
+    def bring_back(self, *arguments):
+        return subprocess.run([sys.executable, "-I", str(self.root / "tools/hooks/claude_hooks.py"), "bring-back", *arguments],
+                              capture_output=True, text=True, timeout=60, cwd=self.root / "src")
+
+    def status(self):
+        return subprocess.run(["git", "-C", str(self.root), "status", "--porcelain"], check=True, capture_output=True,
+                              text=True).stdout
+
+    def test_each_refusal_reaches_the_hook(self):
+        self.assertLine("sed -i s/a/b/ src/a.cpp", refused=True)
+        self.assertLine("git checkout main && git commit -m x", refused=True)
+        self.assertLine("git push origin feature", refused=False)
+        self.write("ROADMAP.md", "new")
+        self.assertIn("ROADMAP.md", self.assertLine("git push origin feature", refused=True))
+        self.assertLine("git stash && git stash pop", refused=True)
+        self.git("checkout", "-q", "main")
+        self.assertLine('git add -A && git commit -m "docs"', refused=True)
+        self.assertLine('git checkout -b docs && git add -A && git commit -m "docs"', refused=False)
+
+    # Code committed on a branch made in the line still needs its test, and its reason is that branch's.
+    def test_tests_first_on_a_branch_made_in_the_line(self):
+        self.git("checkout", "-q", "main")
+        self.write("src/a.cpp", "int b;")
+        self.assertIn("branch.x.noNewTests", self.assertLine("git checkout -b x && git commit -am b", refused=True))
+        self.write("tests/a_test.cpp", "// changed")
+        self.assertLine("git checkout -b x && git commit -am b", refused=False)
+
+    # What comes back is byte for byte what was there, whatever its line endings, a new file and a staged one too;
+    # saving changes neither the files nor what is staged.
+    def test_saved_work_comes_back(self):
+        self.git("config", "core.autocrlf", "true")
+        self.write(".gitattributes", "* text=auto")
+        self.commit("attributes")
+        contents = {"src/a.cpp": b"int crlf;\r\nint b;\r\n", "tests/a_test.cpp": b"// lf\n// b\n",
+                    "src/mixed.cpp": b"a\r\nb\nc\r\n", "src/new folder/\u00e6.bin": bytes(range(256))}
+        for path, data in contents.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_bytes(data)
+        self.git("add", "src/mixed.cpp")
+        before = self.status()
+        result = self.run_line("git checkout -- src/a.cpp")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.status(), before)
+        [save] = self.saves()
+        told = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn(save, told)
+        for path in contents:
+            self.assertIn(path, told)
+        for path in contents:
+            (self.root / path).unlink()
+        self.assertEqual(self.bring_back(save, "src/a.cpp").returncode, 0)
+        self.assertEqual((self.root / "src/a.cpp").read_bytes(), contents["src/a.cpp"])
+        self.assertFalse((self.root / "src/mixed.cpp").exists())
+        self.assertEqual(self.bring_back(save).returncode, 0)
+        for path, data in contents.items():
+            self.assertEqual((self.root / path).read_bytes(), data, path)
+
+    # Bringing back writes over files, so what they hold then is saved first.
+    def test_bringing_back_saves_first(self):
+        self.write("src/a.cpp", "int first;")
+        self.run_line("git stash")
+        [first] = self.saves()
+        self.write("src/a.cpp", "int second;")
+        self.assertEqual(self.bring_back(first).returncode, 0)
+        self.assertEqual((self.root / "src/a.cpp").read_text(), "int first;")
+        self.assertEqual(len(self.saves()), 2)
+        [second] = [save for save in self.saves() if save != first]
+        self.bring_back(second)
+        self.assertEqual((self.root / "src/a.cpp").read_text(), "int second;")
+
+    def test_bringing_back_what_is_not_there(self):
+        self.write("src/a.cpp", "int b;")
+        self.run_line("git stash")
+        [save] = self.saves()
+        self.assertNotEqual(self.bring_back("refs/discarded/none").returncode, 0)
+        self.git("commit", "-q", "-a", "-m", "a branch is no save")
+        self.assertNotEqual(self.bring_back("feature").returncode, 0)
+        self.assertIn("src/no.cpp", self.bring_back(save, "src/no.cpp").stderr)
+
+    # A save in the same second as another takes a name of its own.
+    def test_saves_do_not_replace_each_other(self):
+        taken = [time.strftime("refs/discarded/%Y%m%d-%H%M%S", time.localtime(time.time() + ahead)) for ahead in range(20)]
+        for name in taken:
+            self.git("update-ref", name, "HEAD")
+        self.write("src/a.cpp", "int b;")
+        self.run_line("git stash")
+        self.assertEqual(len(self.saves()), len(taken) + 1)
+
+    # Nothing uncommitted, nothing saved; a command refused or keeping the work saves nothing either.
+    def test_no_needless_saves(self):
+        self.assertEqual(self.run_line("git checkout -- src/a.cpp").stdout, "")
+        self.write("src/a.cpp", "int b;")
+        self.assertLine("git stash && ls", refused=True)
+        self.assertLine("git checkout main", refused=False)
+        self.assertEqual(self.saves(), [])
+
+    # A stash dropped is work too.
+    def test_dropped_stashes_are_saved(self):
+        self.write("src/a.cpp", "int stashed;")
+        self.git("stash")
+        self.assertIn("refs/discarded/", self.run_line("git stash drop").stdout)
+        [save] = self.saves()
+        self.git("stash", "drop")
+        self.assertEqual(self.bring_back(save).returncode, 0)
+        self.assertEqual((self.root / "src/a.cpp").read_text(), "int stashed;")
+
+    # A save that fails lets nothing be thrown away.
+    def test_failed_save_refuses(self):
+        self.write("src/a.cpp", "int b;")
+        (self.root / ".git" / "refs" / "discarded").write_text("in the way")
+        self.assertIn("save", self.assertLine("git checkout -- src/a.cpp", refused=True))
+
+    # Saves older than 14 days go when a new one is made, by the time in their name: a stash's commit may be far older.
+    def test_old_saves_go(self):
+        names = {}
+        for kind, days, ending in [("old", 15, ""), ("old stash", 15, "-stash"), ("recent", 13, ""), ("recent stash", 13, "-stash")]:
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - days * 86400))
+            names[kind] = f"refs/discarded/{stamp}{ending}"
+            self.git("update-ref", names[kind], "HEAD")
+        self.write("src/a.cpp", "int b;")
+        self.run_line("git stash")
+        saves = self.saves()
+        self.assertEqual([kind for kind in names if names[kind] in saves], ["recent", "recent stash"])
+        self.assertEqual(len(saves), 3)
+
 
 
 if __name__ == "__main__":
