@@ -4,7 +4,7 @@ Registered in .claude/settings.json; how each works: docs/architecture/build.md 
 tools/hooks/test_claude_hooks.py.
 Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSON on stdin.
   commands      PreToolUse, Bash and PowerShell: forbidden flags, sed -i on the repo's files, commits on main,
-                merging or pushing with files uncommitted, costly runs; saves uncommitted work before a command
+                merging or pushing with files uncommitted, slow commands outside the progress window, costly runs; saves uncommitted work before a command
                 throws it away; before a commit, code without a changed test or without ROADMAP.md, and a reminder
                 naming facts (names, numbers, links) gone from every doc
   edits         PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit;
@@ -84,6 +84,23 @@ FORBIDDEN_FLAG = re.compile(r"-D\s*NDEBUG\b|-ffast-math\b|-Ofast\b")
 BUILDERS = {"cmake", "ninja", "make", "mingw32-make", "g++", "gcc", "c++", "cc", "clang++", "clang"}
 SETS_FLAGS = re.compile(r"(export\s+|\$env:)?\w*FLAGS\s*\+?=")
 
+# What asks a builder something and builds nothing. cmake builds only with --build.
+ASKS_MAKE = re.compile(r"-\w*n\w*|-[vh]|--(just-print|dry-run|recon|version|help)")
+ASKS = {"make": ASKS_MAKE, "mingw32-make": ASKS_MAKE, "ninja": re.compile(r"-[nth]|--(version|help)")}
+ASKS_COMPILER = re.compile(r"--version|--help.*|-###|-dump.+|-print-.+")
+
+# The engine's test programs, the Python tests' files, and make's names that start the game.
+TEST_PROGRAMS = {"tests", "gputests"}
+PYTHON_TESTS = re.compile(r"(^|[/\\])(python_tests|test_\w+)\.py$")
+STARTS_GAME = {"run", "run-release"}
+
+# What shows in the progress window: its starter, and the suite's script, which uses it.
+STARTER = "tools/run.py"
+SUITE_SCRIPT = re.compile(r"(^|[/\\])visible_tests\.ps1$")
+
+# A redirection: with its file or stream (2>&1, >log.txt), or with its file in the next word.
+REDIRECTION = re.compile(r"[\d*&]?>>?(?P<target>.*)")
+
 # Files that say how to build: the makefile, and CMake's lists, modules and presets. CMake defines a macro by its bare
 # name (target_compile_definitions(engine PRIVATE NDEBUG)); the presets are JSON, which has no comments.
 BUILD_FILE = re.compile(r"makefile|cmakelists\.txt|cmake(user)?presets\.json|.+\.cmake", re.IGNORECASE)
@@ -139,7 +156,8 @@ TYPED_PLAN_CHANGE = "<command-name>/plan-change</command-name>"
 
 # One program a command line runs, or a flags variable set on its own (no program, no words). words: its words, each
 # quoted text one word without its quotes; text: as typed; after_success: joined to the command before by &&, so it runs
-# only if that one worked; outside: a cd before it, joined by &&, left the repo.
+# only if that one worked; outside: a cd before it, joined by &&, left the repo; in_window: run through the progress window's
+# starter.
 @dataclass
 class Command:
     program: str
@@ -147,6 +165,7 @@ class Command:
     text: str
     after_success: bool
     outside: bool
+    in_window: bool
 
 
 # A program's name from how it is called: no folder, no .exe, lower case.
@@ -156,8 +175,9 @@ def program_name(word):
 
 
 # Takes what stands before a command's program off its words: BEFORE_PROGRAM, PowerShell's `$x =`, `timeout 60`,
-# `nice -n 10` and the progress window's starter (tools/run.py ... --).
+# `nice -n 10` and the progress window's starter (tools/run.py ... --). Also gives whether that was there.
 def strip_before_program(words):
+    in_window = False
     while words:
         if BEFORE_PROGRAM.match(words[0]):
             words = words[1:]
@@ -167,11 +187,12 @@ def strip_before_program(words):
             words = words[1:]
             while words and re.match(r"-?\d|-", words[0]):
                 words = words[1:]
-        elif "--" in words and any(word.replace("\\", "/").endswith("tools/run.py") for word in words[:words.index("--")]):
+        elif "--" in words and any(word.replace("\\", "/").endswith(STARTER) for word in words[:words.index("--")]):
             words = words[words.index("--") + 1:]
+            in_window = True
         else:
             break
-    return words
+    return words, in_window
 
 
 # The programs a command line runs, heredoc bodies and comments left out. Quoted text is hidden behind a mark while
@@ -197,12 +218,12 @@ def commands_run(line):
         if index > 0:
             # A line break right after && still joins.
             joined = pieces[index - 1] == "&&" or (joined and pieces[index - 1] == "\n" and not pieces[index - 2].strip())
-        words = [put_back(word, quotes=False) for word in strip_before_program(pieces[index].split())]
+        words, in_window = strip_before_program([put_back(word, quotes=False) for word in pieces[index].split()])
         text = put_back(pieces[index], quotes=True).strip()
         if not words and not SETS_FLAGS.match(text):
             continue
         outside = outside and joined
-        command = Command(program_name(words[0]) if words else "", words, text, joined, outside)
+        command = Command(program_name(words[0]) if words else "", words, text, joined, outside, in_window)
         commands.append(command)
         if command.program in CHANGES_FOLDER and len(words) > 1:
             outside = not in_repo(words[-1])
@@ -343,6 +364,57 @@ def forbidden_flags(line):
         problem = forbidden_flags(inner) if inner else None
         if problem is not None:
             return problem
+    return None
+
+
+# Whether a command builds or tests: a builder not just asked something, a test program, a Python test.
+def builds_or_tests(command):
+    program, words = command.program, command.words[1:]
+    if program == "cmake":
+        return "--build" in words
+    if program in BUILDERS:
+        return not any(ASKS.get(program, ASKS_COMPILER).fullmatch(word) for word in words)
+    return program in TEST_PROGRAMS or (program.startswith("python") and any(PYTHON_TESTS.search(word) for word in words))
+
+
+# A command's words as a line to type, without its redirections.
+def without_redirections(words):
+    kept, skip = [], False
+    for word in words:
+        redirection = REDIRECTION.fullmatch(word)
+        if redirection is not None:
+            skip = not redirection.group("target")
+        elif skip:
+            skip = False
+        else:
+            kept.append(f'"{word}"' if re.search(r"\s", word) else word)
+    return " ".join(kept)
+
+
+# Why a line must not run, or None: a build or a test, or in the background anything but the game, outside the progress
+# window (docs/architecture/progress-window.md), where the user can't see it and it takes every core from their calls
+# and games; or make run, which would start the game at a build's low priority.
+def outside_the_window(line, background):
+    commands = [command for command in commands_run(line) if not command.outside]
+    for command in commands:
+        if command.program in ("make", "mingw32-make") and STARTS_GAME.intersection(command.words):
+            return ("make run builds and starts the game in one: build through tools/run.py, then start game.exe by itself, "
+                    "at normal priority (drive-game skill).")
+        if command.in_window:
+            continue
+        if builds_or_tests(command):
+            timed = " --normal-priority" if any("yardstick" in word for word in command.words) else ""
+            return (f"'{command.text}' builds or tests outside the progress window, unseen by the user and at normal priority. "
+                    f"Run instead:\n  python -I {STARTER} --name \"...\"{timed} -- {without_redirections(command.words)}")
+        inner = line_in_shell(command)
+        problem = outside_the_window(inner, False) if inner else None
+        if problem is not None:
+            return problem
+    seen = any(command.in_window or command.program == "game" or any(SUITE_SCRIPT.search(word) for word in command.words)
+               for command in commands)
+    if background and commands and not seen:
+        return (f"A background command runs through the progress window, so the user sees it: python -I {STARTER} "
+                "--name \"...\" -- <command>, with --normal-priority if it measures time. Waiting for something needs no command: a finished one says so.")
     return None
 
 
@@ -790,9 +862,10 @@ def git_problem(line, names):
 # commit, reminds of facts gone from every doc (never blocks: a number retuned on purpose vanishes too).
 def check_commands(event):
     line = event.get("tool_input", {}).get("command", "")
+    background = bool(event.get("tool_input", {}).get("run_in_background"))
     names = {name for _, name, _ in git_commands(line)}
     problem = (forbidden_flags(line) or sed_in_place(line) or discarding_problem(line, is_commit) or
-               git_problem(line, names))
+               git_problem(line, names) or outside_the_window(line, background))
     if problem is not None:
         block(problem)
     save_before_discarding(line)
