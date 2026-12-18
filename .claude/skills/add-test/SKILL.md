@@ -7,7 +7,7 @@ description: Use when writing a new CPU test file in tests/ (every feature gets 
 
 Folder rules and helpers: `tests/CLAUDE.md`.
 
-1. Create `tests/<thing>_test.cpp` with one `void test<Thing>()` running plain `assert`s. The makefile picks it up.
+1. Create `tests/<thing>_test.cpp` with one `void test<Thing>()` running plain `assert`s. The build finds it by itself.
 2. Reuse helpers from `test_levels.h`, `demo_helpers.h`, `test_jobs.h`, `forest_helpers.h`, `cloth_helpers.h`; add new shared ones there, never copy between test files.
 3. Any game the test builds gets `game.useJobs(testJobs())`.
 4. Register in `tests/test_main.cpp`: a forward declaration and an entry in `routineTests` (or `runSlowTests` if it takes many seconds and guards something rarely changed; `runParkedTests` for light probes and cloth).

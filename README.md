@@ -76,6 +76,8 @@ Everything else is in `external/`. Only DLSS's DLLs need fetching.
    pacman -Syu --noconfirm
    pacman -S --needed make \
        mingw-w64-ucrt-x86_64-gcc \
+       mingw-w64-ucrt-x86_64-cmake \
+       mingw-w64-ucrt-x86_64-ninja \
        mingw-w64-ucrt-x86_64-sdl3 \
        mingw-w64-ucrt-x86_64-sdl3-image \
        mingw-w64-ucrt-x86_64-shaderc \

@@ -1,31 +1,27 @@
 # Build
 
-Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/compare_builds.py`, `tools/test_compare_builds.py`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
+Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
 
-## Makefile
+CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the makefile gives both short names.
 
-- Finds `src/**/*.cpp` recursively (`rwildcard`), `tests/*.cpp` and `tests/gpu/*.cpp`; new files need no makefile change.
-- One object per source in `build/obj/` (mirroring the folders); the game and the tests link the same engine objects.
-- Header dependencies from GCC's `-MMD -MP` `.d` files; a makefile change rebuilds everything.
-- Parallel on every core: `MAKEFLAGS += -j$(nproc) --output-sync=target` (`make JOBS=1` to override). A one-file change rebuilds in about 2 s.
-- External C: MikkTSpace with `gcc -std=c99`; Dear ImGui with `-Warray-bounds` off for its files only.
-
-## CMake beside the makefile
-
-CMake describes the same build for Ninja, until it takes the makefile's place. `make` is still what scripts and people use.
+## CMake and Ninja
 
 | Command | Does |
 |---|---|
-| `cmake --preset mewton` | Configures `build/cmake/`, once; a build does it again by itself when a CMake file changes |
-| `cmake --build --preset debug` (or `release`) | The game, its DLLs and shaders, to the same places as make |
-| the same with `--target tests` or `gputests` | A test program and the shaders it needs |
+| `make`, `make release`, `make run GAME=forest`, ... | What people and scripts use: configures when needed, builds, runs (`README.md`) |
+| `make tests` | The test program, not run |
+| `cmake --preset mewton` | Configures `build/cmake/`; a build does it again by itself when `CMakeLists.txt` changes, make when the presets do |
+| `cmake --build --preset debug` (or `release`) `--target game` | What make runs; also `tests`, `gputests`, `shaders` |
 
+- **Sources are found, not listed:** `src/**/*.cpp`, `tests/*.cpp` and `tests/gpu/*.cpp`, looked for at every build (`CONFIGURE_DEPENDS`), so a new file needs no change.
+- **One object per source,** in `build/cmake/CMakeFiles/`; the game and both test programs link the same engine objects (an `OBJECT` library).
+- **What rebuilds:** a file whose own command, source or headers changed. Ninja keeps each command, so a flag changed for one file rebuilds that file, not everything. One changed file takes about 3 s.
+- **Parallel on every core** (`make JOBS=1` to override).
 - **One build folder for both builds** (the "Ninja Multi-Config" generator), so they share one record of the shaders. With a folder each, every shader would compile again at each switch between them, as each sees the other's newer file.
-- **What rebuilds:** a file whose own command, source or headers changed. Ninja keeps each command, so a flag changed for one file rebuilds that file, not everything.
 - **Flags** are set for C and C++ each, since CMake's own hold `-DNDEBUG` for a release. A file with flags of its own (`add_flags`) that does not exist stops the configuring, so a renamed file can't lose them.
 - **File names in asserts** stay relative to the repo (`-fmacro-prefix-map`), as CMake gives the compiler full paths.
-- **New files are found by themselves** (`CONFIGURE_DEPENDS`), by a look at the folders at every build.
-- **The two compared:** `python -I tools/compare_builds.py`, from PowerShell, names each file compiled with other flags, or by one of them only; `--objects` also compares the machine code and data of each object once both have built.
+- **External C:** MikkTSpace, volk and bc7enc's encoder with `gcc -std=c99`; Dear ImGui and the other vendored C++ with `-Warray-bounds` off for their files only.
+- **Editors** find every file's command in `build/cmake/compile_commands.json`.
 
 ## Two builds
 
@@ -35,14 +31,14 @@ CMake describes the same build for Ninja, until it takes the makefile's place. `
 | Flags | `-std=c++23 -Wall -Wextra -g -O0` | same with `-O2` |
 | Exceptions | `src/cloth/`, the signed distance field and the sky visibility bake (with the level's ray code) at `-O2`: too hot to run unoptimised | — |
 
-- `BUILD=debug|release` picks `OPTIMISATION` and `BUILD_DIR`; release targets re-run make with `BUILD=release`, so switching never rebuilds the other.
+- `make BUILD=debug|release` picks the build; the `-release` names re-run make with `BUILD=release`. Each build has its own objects, so switching never rebuilds the other.
 - Both keep `-g`. Never `-DNDEBUG` (tests rely on `assert`), never `-ffast-math` or `-Ofast`, which turns it on. Planting's files (`scene/planting`, `planting_maps`, `terrain_heights`) add `-ffp-contract=off`: they must round as the GPU's `precise` copy does (`planting.md`).
 - Tiny maths (`Vec2`, `Vec3`, `Vec4`, `Mat4 * Vec4`, `transformPoint`, `transformDirection`) is defined in headers so it inlines. `-flto` is not used: a one-file rebuild took 20 s instead of 3 for 3-9% speed.
 
 ## Shaders
 
 - `glslc --target-env=vulkan1.3 -Isrc`: `.vert`, `.frag`, `.comp`, `.mesh` in `assets/shaders/` → `.spv`.
-- glslc's `-MD` files in `build/obj/shaders/` rebuild a shader when an included file changes.
+- glslc's `-MD` files in `build/cmake/shaders/` rebuild a shader when an included file changes.
 - Shaders include the macro-only `*_shared.h` headers they share with C++ (rule: `.claude/rules/shader-mirror.md`).
 
 ## Dependencies
@@ -57,7 +53,7 @@ CMake describes the same build for Ninja, until it takes the makefile's place. `
 | NVIDIA Streamline (DLSS) | MIT headers in `external/streamline/include`; DLLs fetched by `python tools/fetch_streamline.py` | Signature-checked at load (`-lwintrust -lcrypt32`); started before the device |
 
 - Every Vulkan call goes through volk (`-DVK_NO_PROTOTYPES`); nothing links against the loader.
-- The makefile copies the FSR and Streamline DLLs beside each build's exe.
+- The build copies the FSR and Streamline DLLs beside each build's exe.
 - The validation layers live in `C:\msys64\ucrt64\bin`, where the loader does not look: the makefile exports `VK_ADD_LAYER_PATH`; set it yourself to start `game.exe` another way.
 - The validation callback skips one warning, `rw_luma_history` (a bug in AMD's DLL).
 

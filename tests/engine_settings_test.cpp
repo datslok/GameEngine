@@ -10,7 +10,7 @@
 
 namespace {
     /*
-    * The makefile tells the code which build it is. GCC itself defines __OPTIMIZE__ whenever optimisation is on, so
+    * CMake tells the code which build it is. GCC itself defines __OPTIMIZE__ whenever optimisation is on, so
     * the two must agree: the debug build is unoptimised, the release build is not.
     */
     void testBuildIsKnown() {

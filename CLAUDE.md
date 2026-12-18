@@ -15,7 +15,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 | `powershell -File tools/visible_tests.ps1` | The routine suite, release, in a window the user sees (`-Build debug`, `-Arguments --times`) |
 | `make test-slow`, `test-parked`, `yardstick*`, `golden*`, `gputest` | Only when the user asks: `tests/CLAUDE.md`, `src/cloth/CLAUDE.md`, `golden` skill |
 
-Makefile, flags, dependencies, packaging: `docs/architecture/build.md`.
+CMake, flags, dependencies, packaging: `docs/architecture/build.md`.
 
 ## Hard rules
 

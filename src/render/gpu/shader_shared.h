@@ -3,7 +3,7 @@
 
 /*
 * Numbers the shaders and the C++ side must agree on, written once. C++ includes this file as usual; the shaders include
-* it through glslc's #include support (the makefile passes -Isrc, so they write the same path as C++ does). Because GLSL
+* it through glslc's #include support (the build passes -Isrc, so they write the same path as C++ does). Because GLSL
 * reads it too, it may only hold #defines of plain numbers, behind an include guard rather than #pragma once. C++ code
 * uses the typed constants built from these (in soft_shadow.h), not the macros.
 */

@@ -44,7 +44,7 @@ struct EngineSettings {
     // the least latency. Applied whenever it changes (the renderer waits for the GPU and rebuilds its per-frame parts).
     std::uint32_t framesInFlight = 2;
 
-    // Check every graphics call against Vulkan's rules (the validation layers, when installed: MSYS2's, see the makefile).
+    // Check every graphics call against Vulkan's rules (the validation layers, when installed: MSYS2's, see the makefile's VK_ADD_LAYER_PATH).
     // It catches mistakes early but costs a lot of CPU time, so it is on in debug builds and off in release. Read once,
     // at start-up: the GPU device is created with it.
     bool gpuValidation = isDebugBuild;

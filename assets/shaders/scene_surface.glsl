@@ -6,7 +6,7 @@
 // PROBE_CAPTURE_RAYS, GLASS_SHADOW_RAYS), and glass itself (triangle_transparent.frag: TRANSPARENT). The main pass's
 // four also write the motion vectors (MAIN_MOTION, from triangle_motion.vert).
 
-// Numbers shared with the C++ side, written once (the makefile passes -Isrc to glslc).
+// Numbers shared with the C++ side, written once (the build passes -Isrc to glslc).
 #include "render/gpu/shader_shared.h"
 
 // The shading maths, in pure functions shared with the GPU tests (tests/gpu) and mirrored in C++ (render/gpu).

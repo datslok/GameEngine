@@ -51,7 +51,7 @@ namespace {
 }
 
 /*
-* The DLL is looked for beside the game (the makefile copies it into the build folders, the packaged demo carries it)
+* The DLL is looked for beside the game (the build copies it into the build folders, the packaged demo carries it)
 * and then on the PATH. Without it, or without one of its functions, or on a GPU missing the features its shaders use,
 * FSR stays unavailable and the game carries on.
 */

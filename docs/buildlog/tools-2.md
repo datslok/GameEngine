@@ -130,3 +130,4 @@
   - **A flag changed for planting's three files** rebuilt those three and linked; with make, everything.
   - **Found on the way:** the cluster culling GPU test's shader had not compiled since `vsm-terrain-bounds`, as only `make gputest` builds those shaders and it was never run after. CMake builds them with `gputests`.
   - **Planted bugs caught:** 15 of 15 in the comparing script, one only by an error at first; 3 of 3 in the docs check, which now reads the CMake files' names too.
+  - **The switch:** all 22 calls tried of make's names, with and without `GAME`, run the same programs as before (`make -n`, old makefile against new). The comparing script was deleted with the old makefile, its work done.
