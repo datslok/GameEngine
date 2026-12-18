@@ -468,14 +468,15 @@ The rules, skills, hooks and checks of the user's language project, which starte
 - [ ] One window shows everything slow that runs, a progress bar a job
   - [x] The starter and the window; Python tests and planted bugs counted (`progress-window`)
   - [ ] After CMake: builds, the C++ tests and the suite in it
-  - [ ] Refused: background commands, builds and tests not run through the starter
-- [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes
+  - [ ] After CMake, refused: background commands, builds and tests not run through the starter, or at normal priority
 - [ ] Hooks
   - [x] Code refused until a test has changed since the last code commit; an exception gives its reason (`tests-first-hook`)
   - [x] Refused: `sed -i`, merging or pushing uncommitted files, any commit on `main` (`refused-commands`)
   - [x] Work thrown away: saved first, refused in a chain (`refused-commands`)
-  - [ ] Refused: a code commit without its roadmap line; builds and tests at normal priority
+  - [ ] Refused: a code commit without its roadmap line (`roadmap-line-hook`)
   - [ ] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at a session's start
+  - [ ] Forbidden flags refused only in a command that builds, not in text naming one beside "makefile"
+- [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes
 - [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
 - [ ] The suite runs the Python tests too, and only the docs check when only docs changed
 - [ ] Decide: LF line endings everywhere, in place of CRLF
