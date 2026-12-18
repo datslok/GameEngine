@@ -55,7 +55,7 @@ foreach ($path in $changed) {
     $isSource = $path.StartsWith("src/") -and $path -match "\.(h|cpp)$"
     $isShader = $path.StartsWith("assets/shaders/") -and $path -match "\.(glsl|vert|frag|comp)$"
 
-    if (-not ($isSource -or $isShader -or $path -eq "makefile")) {
+    if (-not ($isSource -or $isShader -or $path -in "makefile", "CMakeLists.txt", "CMakePresets.json")) {
         continue
     }
 

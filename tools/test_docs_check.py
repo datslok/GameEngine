@@ -262,7 +262,8 @@ class Report(RepoTest):
     def warnings(self, line, path="docs/architecture/fog.md"):
         return docs_check.docs_warnings(self.repo({
             path: line, "src/render/fog.h": "struct FogLayer { int densityScale; };\nVK_FORMAT_R16G16_SFLOAT\n",
-            "assets/shaders/fog.glsl": "froxelDepth\n",
+            "assets/shaders/fog.glsl": "froxelDepth\n", "makefile": "makeName\n", "CMakeLists.txt": "listsName\n",
+            "CMakePresets.json": "presetsName\n",
             "src/render/ext.cpp": "VK_KHR_DEDICATED_ALLOCATION_2_EXTENSION_NAME\n"}))
 
     def test_dates_and_measurements_are_warned_of(self):
@@ -275,7 +276,7 @@ class Report(RepoTest):
 
     def test_names_the_code_has_pass(self):
         for span in ["FogLayer", "FogLayer::densityScale", "densityScale()", "froxelDepth", "R16G16_SFLOAT", "fog",
-                     "make", "VK_KHR_dedicated_allocation2"]:
+                     "make", "makeName", "listsName", "presetsName", "VK_KHR_dedicated_allocation2"]:
             self.assertEqual(self.warnings(f"`{span}`"), [], span)
 
     def test_a_name_the_code_no_longer_has_is_warned_of_once(self):

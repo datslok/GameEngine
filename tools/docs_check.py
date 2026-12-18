@@ -41,9 +41,9 @@ REPO_FOLDERS = ("src", "tests", "tools", "docs", "assets/shaders", ".claude")
 COVERED_FOLDERS = ("src", "assets/shaders", "tools")
 COVERED_EXTENSIONS = (".h", ".cpp", ".glsl", ".vert", ".frag", ".comp", ".mesh", ".py", ".ps1")
 
-# The folders, and the root's build file, whose names docs may mention.
+# The folders, and the root's build files, whose names docs may mention.
 CODE_FOLDERS = ("src", "assets/shaders", "tests", "tools")
-BUILD_FILE = "makefile"
+BUILD_FILES = ("makefile", "CMakeLists.txt", "CMakePresets.json")
 
 # A bare name ending in one of these is a file, looked for anywhere in the repo.
 FILE_EXTENSIONS = (".md",) + COVERED_EXTENSIONS
@@ -425,9 +425,9 @@ def undecided_mistakes(root):
 # ---- The docs report (warnings, never a failure) ----
 
 
-# Every name in the code, its build file and its tools, in lowercase: the names a doc may put in backticks.
+# Every name in the code, its build files and its tools, in lowercase: the names a doc may put in backticks.
 def code_identifiers(root):
-    files = [root / BUILD_FILE] if (root / BUILD_FILE).exists() else []
+    files = [root / name for name in BUILD_FILES if (root / name).exists()]
     for folder in CODE_FOLDERS:
         files += [file for file in files_in(root, folder) if file.suffix not in BINARY_EXTENSIONS]
     names = set()

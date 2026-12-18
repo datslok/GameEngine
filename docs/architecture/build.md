@@ -1,6 +1,6 @@
 # Build
 
-Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
+Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/compare_builds.py`, `tools/test_compare_builds.py`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
 
 ## Makefile
 
@@ -9,6 +9,23 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 - Header dependencies from GCC's `-MMD -MP` `.d` files; a makefile change rebuilds everything.
 - Parallel on every core: `MAKEFLAGS += -j$(nproc) --output-sync=target` (`make JOBS=1` to override). A one-file change rebuilds in about 2 s.
 - External C: MikkTSpace with `gcc -std=c99`; Dear ImGui with `-Warray-bounds` off for its files only.
+
+## CMake beside the makefile
+
+CMake describes the same build for Ninja, until it takes the makefile's place. `make` is still what scripts and people use.
+
+| Command | Does |
+|---|---|
+| `cmake --preset mewton` | Configures `build/cmake/`, once; a build does it again by itself when a CMake file changes |
+| `cmake --build --preset debug` (or `release`) | The game, its DLLs and shaders, to the same places as make |
+| the same with `--target tests` or `gputests` | A test program and the shaders it needs |
+
+- **One build folder for both builds** (the "Ninja Multi-Config" generator), so they share one record of the shaders. With a folder each, every shader would compile again at each switch between them, as each sees the other's newer file.
+- **What rebuilds:** a file whose own command, source or headers changed. Ninja keeps each command, so a flag changed for one file rebuilds that file, not everything.
+- **Flags** are set for C and C++ each, since CMake's own hold `-DNDEBUG` for a release. A file with flags of its own (`add_flags`) that does not exist stops the configuring, so a renamed file can't lose them.
+- **File names in asserts** stay relative to the repo (`-fmacro-prefix-map`), as CMake gives the compiler full paths.
+- **New files are found by themselves** (`CONFIGURE_DEPENDS`), by a look at the folders at every build.
+- **The two compared:** `python -I tools/compare_builds.py`, from PowerShell, names each file compiled with other flags, or by one of them only; `--objects` also compares the machine code and data of each object once both have built.
 
 ## Two builds
 

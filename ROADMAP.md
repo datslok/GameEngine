@@ -478,7 +478,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] Forbidden flags refused only in a command that builds, not in text naming one (`forbidden-flags`)
 - [ ] CMake with Ninja in place of the makefile (`cmake-ninja`)
   - [x] The hooks know CMake and Ninja: forbidden flags refused in their commands and files
-  - [ ] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
+  - [x] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
   - [ ] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
 - [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
   - [ ] Planted bugs run side by side, each in its own copy of the code, never the real file
