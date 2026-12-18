@@ -149,3 +149,7 @@
   - **First run, on itself:** 28 of 32 caught. Three crashed (a weak test, two badly chosen bugs) and one hung for minutes, so the time limit was cut from ten times the usual to five, and stopping a test's child programs got a test.
   - **Planted bugs caught: 38 of 38** in the end: 33 in the tool, 1 in the hook, 4 in the engine (two in `vec3.h`).
   - **The rest of the speed-up** (tests side by side, `lld` for every build) went on the roadmap. The routine suite's release run took 71 s that day, `testForest` 17.9 s and `testDemoGame` 12.0 s of it; the Python tests 43 s, the hook tests 33.5 s of it. Setting up a hook test's git repo takes 0.23 s, copying one 0.02 s.
+- `hook-repo-copied` (Dec 19 2026): the hook tests' git repo built once a run and copied for each test.
+  - **Measured:** the hook tests 33.6 s before, 27.1 s after, one run each; the rest is the hook itself started and asking git. All the Python tests went from 63.9 s to 51.2 s, more than the hook tests alone explain, so part of that is chance.
+  - **Worth less side by side:** in a trial with eight tests at once, 9.1 s for all the Python tests against 10.0 without it.
+  - **Planted bugs caught: 4 of 4,** one first replaced, as it only crashed the test.
