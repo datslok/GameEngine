@@ -12,6 +12,7 @@ Folder rules and helpers: `tests/CLAUDE.md`.
 3. Any game the test builds gets `game.useJobs(testJobs())`.
 4. Register in `tests/test_main.cpp`: a forward declaration and an entry in `routineTests` (or `runSlowTests` if it takes many seconds and guards something rarely changed; `runParkedTests` for light probes and cloth).
 5. A command a feature adds is tested through `CommandRegistry::execute`.
-6. Write the test before the code. When to run what: root `CLAUDE.md`, rule 3.
+6. Write the test before the code: a hook refuses code until a test has changed since the branch's last code commit. When to run what: root `CLAUDE.md`, rule 3.
+   - Only for a change no test can see (a rename, a comment): `git config branch.<branch>.noNewTests "<why>"`, and "No new tests: <why>" in the commit message, which uses the reason up.
 7. **See it fail:** once it passes, plant a bug in the code it guards (flip a comparison, drop a term, skip a step), rebuild, watch the assert fire (`build/tests.exe --only testThing`), then undo the bug by an edit (never `git checkout` a file holding other uncommitted work).
    - Plants keep every type and compile; a crash outside the test's own assert is no catch. A test no planted bug can fail is rewritten. Say in the reply which bug it caught.

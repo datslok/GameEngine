@@ -466,7 +466,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
 - [x] The mistakes record: what can still go wrong, counted, a fix proposed at 3; what something stops, apart (`mistakes-record`)
 - [x] The docs check in Python, before every commit, with a check for personal details; the C++ one deleted (`docs-check-python`)
 - [ ] Hooks
-  - [ ] Code refused until the branch has changed a test, checked at the edit; an exception gives its reason
+  - [x] Code refused until a test has changed since the last code commit; an exception gives its reason (`tests-first-hook`)
   - [ ] Refused: `sed -i`, work thrown away in a chain, merging or pushing uncommitted files, any commit on `main`
   - [ ] Refused: a code commit without its roadmap line; builds and tests at normal priority
   - [ ] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at a session's start

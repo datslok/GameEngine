@@ -213,5 +213,189 @@ class EndToEnd(unittest.TestCase):
             sleeper.wait()
 
 
+# Which paths are code a test comes before, and which are tests.
+class CodeAndTests(unittest.TestCase):
+    def test_code(self):
+        for path in ["src/math/vec3.h", "src/games/forest/forest.cpp", "assets/shaders/wind.glsl",
+                     "assets/shaders/a.comp", "assets/shaders/a.mesh", "assets/shaders/a.vert", "assets/shaders/a.frag",
+                     "tools/docs_check.py", "tools/hooks/claude_hooks.py"]:
+            self.assertTrue(claude_hooks.is_tested_code(path), path)
+        for path in ["src/render/CLAUDE.md", "tests/vec_test.cpp", "tools/test_docs_check.py", "makefile",
+                     "settings.cfg", "ROADMAP.md", "external/x/x.cpp", "assets/stars/x.csv", "tools/visible_tests.ps1"]:
+            self.assertFalse(claude_hooks.is_tested_code(path), path)
+
+    def test_tests(self):
+        for path in ["tests/vec_test.cpp", "tests/demo_helpers.h", "tests/gpu/a.cpp", "tools/test_docs_check.py",
+                     "tools/hooks/test_claude_hooks.py"]:
+            self.assertTrue(claude_hooks.is_test(path), path)
+        for path in ["tests/CLAUDE.md", "src/test_x.cpp", "tools/docs_check.py", "tools/test_notes.md"]:
+            self.assertFalse(claude_hooks.is_test(path), path)
+
+
+# Tests before code, in a repo of its own holding a copy of the script, on a branch `feature` off `main`.
+class TestsFirst(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.com")
+        self.git("config", "core.autocrlf", "false")
+        self.write("tools/hooks/claude_hooks.py", SCRIPT.read_text(encoding="utf-8"))
+        self.write("src/a.cpp", "int a;")
+        self.write("tests/a_test.cpp", "// a")
+        self.commit("start")
+        self.git("checkout", "-q", "-b", "feature")
+
+    def git(self, *arguments):
+        subprocess.run(["git", "-C", str(self.root), *arguments], check=True, capture_output=True)
+
+    def write(self, path, text):
+        file = self.root / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+    # Runs the repo's copy of the script, from a subfolder, as after a cd.
+    def run_copy(self, check, tool_input):
+        return subprocess.run([sys.executable, "-I", str(self.root / "tools/hooks/claude_hooks.py"), check],
+                              input=json.dumps({"tool_input": tool_input}), capture_output=True, text=True, timeout=60,
+                              cwd=self.root / "src")
+
+    def assertEdit(self, path, refused):
+        result = self.run_copy("tests-first", {"file_path": str(self.root / path)})
+        self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
+        return result.stderr
+
+    def assertCommit(self, message, refused):
+        result = self.run_copy("commands", {"command": f'git add -A && git commit -m "{message}"'})
+        self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
+        return result.stderr
+
+    # Code, existing or new, is refused on a fresh branch; everything else is let through.
+    def test_code_refused_without_a_test(self):
+        reason = self.assertEdit("src/a.cpp", refused=True)
+        self.assertIn("git config branch.feature.noNewTests", reason)
+        self.assertEdit("src/new.cpp", refused=True)
+        self.assertEdit("tests/a_test.cpp", refused=False)
+        self.assertEdit("ROADMAP.md", refused=False)
+
+    def test_files_outside_the_repo_are_let_through(self):
+        with tempfile.TemporaryDirectory() as other:
+            result = self.run_copy("tests-first", {"file_path": str(Path(other) / "src" / "a.cpp")})
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    # A test changed, new or already committed opens the code; one deleted does not.
+    def test_changed_test_opens_the_code(self):
+        self.write("tests/a_test.cpp", "// changed")
+        self.assertEdit("src/a.cpp", refused=False)
+        self.commit("the tests")
+        self.assertEdit("src/a.cpp", refused=False)
+
+    def test_new_test_opens_the_code(self):
+        self.write("tests/b/b_test.cpp", "// new")
+        self.assertEdit("src/a.cpp", refused=False)
+
+    def test_deleted_test_opens_nothing(self):
+        (self.root / "tests/a_test.cpp").unlink()
+        self.assertEdit("src/a.cpp", refused=True)
+
+    # A test counts until the next code commit; a commit of docs does not use it up.
+    def test_each_code_commit_needs_its_own_test(self):
+        self.write("tests/a_test.cpp", "// step 1")
+        self.commit("tests")
+        self.write("ROADMAP.md", "step 1")
+        self.commit("docs")
+        self.assertEdit("src/a.cpp", refused=False)
+        self.write("src/a.cpp", "int step1;")
+        self.commit("step 1")
+        self.assertEdit("src/a.cpp", refused=True)
+        self.write("ROADMAP.md", "ticked")
+        self.commit("docs")
+        self.assertEdit("src/a.cpp", refused=True)
+        self.write("tests/a_test.cpp", "// step 2")
+        self.assertEdit("src/a.cpp", refused=False)
+
+    # Tests that came from main by a merge are not this branch's.
+    def test_merged_tests_do_not_count(self):
+        self.write("ROADMAP.md", "ours")
+        self.commit("docs")
+        self.git("checkout", "-q", "main")
+        self.write("tests/a_test.cpp", "// main's")
+        self.commit("main's test")
+        self.git("checkout", "-q", "feature")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge main", "main")
+        self.assertEdit("src/a.cpp", refused=True)
+
+    # Nor are the tests of another branch merged in, whose commits main does not hold.
+    def test_tests_of_another_merged_branch_do_not_count(self):
+        self.write("ROADMAP.md", "ours")
+        self.commit("docs")
+        self.git("checkout", "-q", "-b", "other", "main")
+        self.write("tests/a_test.cpp", "// the other's")
+        self.commit("the other's test")
+        self.git("checkout", "-q", "feature")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge other", "other")
+        self.assertEdit("src/a.cpp", refused=True)
+
+    # While a merge is being resolved, its conflicts are edited and committed freely.
+    def test_resolving_a_merge_is_let_through(self):
+        self.write("src/a.cpp", "int ours;")
+        self.commit("ours")
+        self.git("checkout", "-q", "main")
+        self.write("src/a.cpp", "int theirs;")
+        self.commit("theirs")
+        self.git("checkout", "-q", "feature")
+        subprocess.run(["git", "-C", str(self.root), "merge", "main"], capture_output=True)
+        self.assertEdit("src/a.cpp", refused=False)
+        self.assertCommit("Merge main", refused=False)
+
+    # A reason opens the code, must stand in the commit's message, and is used up by that commit.
+    def test_a_reason_opens_one_commit(self):
+        self.git("config", "branch.feature.noNewTests", "a rename")
+        self.assertEdit("src/a.cpp", refused=False)
+        self.write("src/a.cpp", "int b;")
+        self.assertIn("No new tests: a rename", self.assertCommit("b", refused=True))
+        self.assertCommit("b. No new tests: a rename", refused=False)
+        self.commit("b. No new tests: a rename")
+        self.assertIn("used", self.assertEdit("src/a.cpp", refused=True))
+        self.git("config", "branch.feature.noNewTests", "a comment")
+        self.assertEdit("src/a.cpp", refused=False)
+
+    # A reason left standing beside a test would open the next step too, so the commit must name it or drop it.
+    def test_a_reason_beside_a_test_is_not_left_standing(self):
+        self.git("config", "branch.feature.noNewTests", "a rename")
+        self.write("tests/a_test.cpp", "// changed")
+        self.write("src/a.cpp", "int b;")
+        self.assertIn("--unset", self.assertCommit("b", refused=True))
+
+    def test_an_empty_reason_is_none(self):
+        self.git("config", "branch.feature.noNewTests", " ")
+        self.assertEdit("src/a.cpp", refused=True)
+
+    # main takes no reason: code starts on a branch.
+    def test_main_takes_no_reason(self):
+        self.git("checkout", "-q", "main")
+        self.git("config", "branch.main.noNewTests", "a rename")
+        self.assertIn("branch", self.assertEdit("src/a.cpp", refused=True))
+
+    # The commit catches code a script wrote, the first changed file and a new one alike, and lets docs through.
+    def test_commit_catches_code_written_by_a_script(self):
+        self.write("ROADMAP.md", "docs")
+        self.assertCommit("docs", refused=False)
+        self.write("src/a.cpp", "int b;")
+        self.assertIn("src/a.cpp", self.assertCommit("b", refused=True))
+        self.write("tests/a_test.cpp", "// changed")
+        self.assertCommit("b", refused=False)
+
+    def test_commit_catches_a_new_file(self):
+        self.write("src/new/b.cpp", "int b;")
+        self.assertIn("src/new/b.cpp", self.assertCommit("b", refused=True))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

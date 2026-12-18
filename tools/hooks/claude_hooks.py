@@ -4,7 +4,9 @@ Registered in .claude/settings.json; how each works: docs/architecture/build.md 
 tools/hooks/test_claude_hooks.py.
 Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSON on stdin.
   commands      PreToolUse, Bash and PowerShell: forbidden flags, code commits on main, costly runs; before a
-                commit, a reminder naming facts (names, numbers, links) gone from every doc
+                commit, code without a changed test, and a reminder naming facts (names, numbers, links) gone from
+                every doc
+  tests-first   PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit
   makefile      PreToolUse, Edit and Write: forbidden flags written into the Makefile
   line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
   games         Stop: Claude's own game copies (--port 47620) still running
@@ -60,6 +62,17 @@ NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s?(%|[kKMG]?B\b|ms\b|m/s\b|Hz\b|
 
 # The most vanished facts the reminder names, so a big rewrite stays readable.
 MOST_VANISHED = 30
+
+# Code a test comes before (CLAUDE.md rule 3), by its folder; tools' Python is told from its tests by name.
+SOURCE_CODE = re.compile(r"src/.+\.(cpp|h)$|assets/shaders/.+\.(glsl|vert|frag|comp|mesh)$")
+TOOL_CODE = re.compile(r"tools/.+\.py$")
+TEST_CODE = re.compile(r"tests/.+\.(cpp|h)$|tools/(.+/)?test_[^/]+\.py$")
+
+# What a commit message says, with the reason, when its code changes nothing a test could see.
+NO_NEW_TESTS = "No new tests:"
+
+# The most files a refusal names.
+MOST_FILES_NAMED = 5
 
 # Claude's own game copies always carry this port (drive-game skill); the user's copies never do.
 CLAUDE_GAME_PORT = re.compile(r"--port\s+47620\b")
@@ -127,6 +140,54 @@ def main_branch_problem(command, branch, merging, changed_paths):
         if "--no-ff" not in options and not re.search(r"--(abort|continue|quit)\b", options):
             return "Merges into main use --no-ff (CLAUDE.md rule 9)."
     return None
+
+
+# Whether a path (from the repo's root, with forward slashes) is a test or a test's helper.
+def is_test(path):
+    return TEST_CODE.match(path) is not None
+
+
+# Whether a path is code a test comes before.
+def is_tested_code(path):
+    return not is_test(path) and (SOURCE_CODE.match(path) or TOOL_CODE.match(path)) is not None
+
+
+# What a branch has done since its last code commit. `commits` are (message, changed paths) of its own commits, newest
+# first. Returns the paths changed after the last commit holding code: a test in one counts until the next.
+def changed_since_code_commit(commits):
+    changed = []
+    for _, paths in commits:
+        if any(is_tested_code(path) for path in paths):
+            break
+        changed.extend(paths)
+    return changed
+
+
+# Why code must not be written yet, or None (CLAUDE.md rule 3). `changed` holds what changed since the branch's last
+# code commit, `reason` is the branch's noNewTests, `messages` are its commits' messages: one that names the reason
+# has used it up, so each reason opens one commit.
+def tests_first_problem(code, changed, branch, reason, messages):
+    if not code or any(is_test(path) for path in changed):
+        return None
+    files = ", ".join(code[:MOST_FILES_NAMED])
+    if branch == "main":
+        return f"Code ({files}) before a test, on main: make a feature branch, then change a test first (CLAUDE.md rules 3, 9)."
+    used = reason and any(f"{NO_NEW_TESTS} {reason}" in message for message in messages)
+    if reason and not used:
+        return None
+    return (f"Code ({files}) before a test: none changed since this branch's last code commit. Write the step's test "
+            f"and see it fail first (CLAUDE.md rule 3). Only for a change no test can see, give the reason: "
+            f"git config branch.{branch}.noNewTests \"<why>\"" +
+            (f" (\"{reason}\" is used up by an earlier commit)." if used else "."))
+
+
+# Why a code commit must not be made while the branch has an unused reason, or None: the message must hold it, which
+# also uses it up; left standing it would open the next step's code.
+def unnamed_reason_problem(command, branch, reason, messages):
+    if not reason or f"{NO_NEW_TESTS} {reason}" in command or any(f"{NO_NEW_TESTS} {reason}" in message for message in messages):
+        return None
+    return (f"This branch's code was opened without a test, so the commit message says \"{NO_NEW_TESTS} {reason}\". "
+            f"If a test changed after all, drop the reason: git config --unset branch.{branch}.noNewTests")
 
 
 # The facts in a doc's text (BACKTICKED, LINK, NUMBER), each once, in the order first met; code blocks count too.
@@ -221,6 +282,50 @@ def git(*arguments):
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
+# The current branch's name.
+def current_branch():
+    return git("rev-parse", "--abbrev-ref", "HEAD")
+
+
+# Whether a merge is being resolved.
+def is_merging():
+    return git("rev-parse", "-q", "--verify", "MERGE_HEAD") != ""
+
+
+# Every path that differs from the last commit, new files included.
+def uncommitted_paths():
+    return (git("-c", "core.quotepath=off", "diff", "HEAD", "--name-only").splitlines() +
+            git("-c", "core.quotepath=off", "ls-files", "--others", "--exclude-standard").splitlines())
+
+
+# The branch's own commits since it left main, newest first, as (message, changed paths). Merges are left out, and
+# only the first parent followed, so what another branch brought does not count as this one's.
+def branch_commits():
+    log = git("-c", "core.quotepath=off", "log", "--first-parent", "--no-merges", "--name-only",
+              "--format=%x01%B%x02", "main..HEAD")
+    commits = []
+    for entry in log.split("\x01")[1:]:
+        message, _, paths = entry.partition("\x02")
+        commits.append((message, paths.split("\n")))
+    return commits
+
+
+# The tests-first check on these code files, at an edit (command None) or before a commit. Git is asked each time and
+# nothing is saved, so switching branches, stashing or undoing a test is always seen. A deleted test does not count.
+def check_tests_first(code, uncommitted, command=None):
+    if not code or is_merging():
+        return None
+    branch = current_branch()
+    commits = branch_commits()
+    messages = [message for message, _ in commits]
+    reason = git("config", "--get", f"branch.{branch}.noNewTests")
+    changed = [path for path in uncommitted + changed_since_code_commit(commits) if (REPO_ROOT / path).is_file()]
+    problem = tests_first_problem(code, changed, branch, reason, messages)
+    if problem is None and command is not None:
+        problem = unnamed_reason_problem(command, branch, reason, messages)
+    return problem
+
+
 # Every doc's text now (tracked or new, Markdown), by path from the repo's root; unreadable files left out.
 def docs_now():
     docs = {}
@@ -248,10 +353,10 @@ def check_commands(event):
     command = event.get("tool_input", {}).get("command", "")
     problem = forbidden_flags(command)
     if problem is None and (GIT_COMMIT.search(command) or GIT_MERGE.search(command)):
-        branch = git("rev-parse", "--abbrev-ref", "HEAD")
-        merging = git("rev-parse", "-q", "--verify", "MERGE_HEAD") != ""
-        changed = [line[3:].split(" -> ")[-1].strip('"') for line in git("status", "--porcelain").splitlines()]
-        problem = main_branch_problem(command, branch, merging, changed)
+        changed = uncommitted_paths()
+        problem = main_branch_problem(command, current_branch(), is_merging(), changed)
+        if problem is None and GIT_COMMIT.search(command):
+            problem = check_tests_first([path for path in changed if is_tested_code(path)], changed, command)
     if problem is not None:
         block(problem)
     question = costly_run(command)
@@ -270,6 +375,19 @@ def check_makefile(event):
     tool_input = event.get("tool_input", {})
     text = tool_input.get("new_string") or tool_input.get("content") or ""
     problem = forbidden_flags_in_makefile(tool_input.get("file_path", ""), text)
+    if problem is not None:
+        block(problem)
+
+
+# The tests-first check of an edit: the file it would change, when that is the repo's code.
+def check_edit(event):
+    try:
+        path = Path(event.get("tool_input", {}).get("file_path", "")).resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return
+    if not is_tested_code(path):
+        return
+    problem = check_tests_first([path], uncommitted_paths())
     if problem is not None:
         block(problem)
 
@@ -299,8 +417,8 @@ def block(reason):
     sys.exit(2)
 
 
-CHECKS = {"commands": check_commands, "makefile": check_makefile, "line-endings": check_line_endings,
-          "games": check_games}
+CHECKS = {"commands": check_commands, "makefile": check_makefile, "tests-first": check_edit,
+          "line-endings": check_line_endings, "games": check_games}
 
 if __name__ == "__main__":
     # utf-8-sig: a PowerShell pipe puts a byte-order mark first.

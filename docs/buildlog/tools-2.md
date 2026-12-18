@@ -88,3 +88,8 @@
   - **Not tests:** requiring a doc for each file in `tests/` gave 250 finds and no use; a test belongs to the code it tests.
   - **The personal check** skips `external/`: the libraries' licences name their authors. No personal details were in the repo's own files.
   - **Planted bugs caught: 26 of 26,** one missed at first: a pair of docs sharing two runs, which no test held.
+- `tests-first-hook` (Dec 18 2026): code refused at the edit until a test has changed; the commit checks again, for code written by a script.
+  - **The user's choice, B:** a test counts until the next code commit, not for the whole branch as first planned, since a branch with several steps was held to it only in its first. Of 39 code commits before it, 38 had changed a test.
+  - **The reason for an exception** lives in git's own settings for the branch: tried, it follows a rename and goes with a deleted branch, where a file would have opened later work.
+  - **Others:** TDD Guard (github.com/nizos/tdd-guard) blocks Claude's edits too, but reads a test reporter's results; ours are one C++ program, where a test of a missing function fails by not compiling. Qt's commit policy (wiki.qt.io/Commit_Policy) asks for the reason when no test is added.
+  - **Planted bugs caught: 17 of 17,** one missed at first: another branch's merged tests counted as this one's, which no test held. About 0.2 s an edit of code, 0.07 s of anything else.
