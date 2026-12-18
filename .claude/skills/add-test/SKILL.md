@@ -14,5 +14,7 @@ Folder rules and helpers: `tests/CLAUDE.md`.
 5. A command a feature adds is tested through `CommandRegistry::execute`.
 6. Write the test before the code: a hook refuses code until a test has changed since the branch's last code commit. When to run what: root `CLAUDE.md`, rule 3.
    - Only for a change no test can see (a rename, a comment): `git config branch.<branch>.noNewTests "<why>"`, and "No new tests: <why>" in the commit message, which uses the reason up.
-7. **See it fail:** once it passes, plant a bug in the code it guards (flip a comparison, drop a term, skip a step), rebuild, watch the assert fire (`python -I tools/run.py --name "Test" -- build/tests.exe --only testThing`), then undo the bug by an edit (never `git checkout` a file holding other uncommitted work).
-   - Plants keep every type and compile; a crash outside the test's own assert is no catch. A test no planted bug can fail is rewritten. Say in the reply which bug it caught.
+7. **See it fail:** once it passes, plant bugs in the code it guards (flip a comparison, drop a term, skip a step) with `tools/plant_bugs.py`, never by editing the file or a script of your own: the bugs file goes in the scratchpad, then `python -I tools/run.py --name "Planted bugs" -- python -I tools/plant_bugs.py <file>` (format, verdicts: `docs/architecture/bug-planting.md`).
+   - One test alone: `python -I tools/run.py --name "Test" -- build/tests.exe --only testThing`.
+   - **What it refuses** (shaders, assets, build files) is planted by an edit and undone by one, never `git checkout` on a file holding other uncommitted work.
+   - Plants keep every type and compile; only `CAUGHT` counts, so a `CRASHED` bug is replaced. A test no planted bug can fail is rewritten. Say in the reply which bug it caught.

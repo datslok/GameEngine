@@ -23,7 +23,7 @@ CMake, flags, dependencies, packaging: `docs/architecture/build.md`.
 2. **IMPORTANT: research before building anything new:** how shipped games, engines and papers do it (sources, numbers), saved in `docs/` when substantial; explain the plan; build after the user's go. New work goes on `ROADMAP.md` before any code.
    - **Every new feature and change of plan goes through the `plan-change` skill.**
    - **One roadmap step at a time:** a step done is committed and told in a few lines; the next waits for the user's go.
-3. **Tests first, and each seen to fail:** plant a bug in the code it guards, watch the test catch it, undo the bug (`add-test` skill). A hook refuses code until a test has changed since the last code commit. Never `-DNDEBUG`, `-ffast-math` or `-Ofast`.
+3. **Tests first, and each seen to fail:** plant bugs in the code it guards with `tools/plant_bugs.py`, watch the test catch them (`add-test` skill). A hook refuses code until a test has changed since the last code commit. Never `-DNDEBUG`, `-ffast-math` or `-Ofast`.
    - A commit needs only its related tests (`--only`); the whole suite runs once, before merging (`merge-branch` skill).
    - While iterating, build debug and release (each shows warnings the other hides) and let the user check by eye.
 4. **Layers:** a `src/` folder includes only from lower layers (`docs/LAYOUT.md`). Games never include `platform/`, `render/` or SDL (they run headless). Includes from the `src` root with the folder, never `../`.

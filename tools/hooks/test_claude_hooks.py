@@ -66,7 +66,8 @@ class OutsideTheWindow(unittest.TestCase):
             '$env:PATH = "C:\\msys64\\ucrt64\\bin;" + $env:PATH; make release', "cmake --build --preset debug --target game",
             "ninja -C build/cmake -v", "g++ -std=c++23 a.cpp", "build/tests.exe --only testVec3", '& "build/release/tests.exe"',
             "build/gputests.exe", "python -I -B tools/python_tests.py", "python -I tools/hooks/test_claude_hooks.py",
-            "python tools\\test_run.py", "make test-release", "$log = make release", "mingw32-make", "make test-scene"]
+            "python tools\\test_run.py", "make test-release", "$log = make release", "mingw32-make", "make test-scene",
+            "python -I tools/plant_bugs.py bugs.txt --build release"]
 
     def test_slow_commands_are_refused(self):
         for command in [*self.SLOW, 'bash -c "make release"', 'powershell -NoProfile -Command "make; echo done"']:
