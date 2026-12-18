@@ -64,6 +64,8 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 | `makefile` | Before an Edit or Write of the Makefile | Blocks the two flags outside comments |
 | `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
 | `games` | When Claude ends a turn | Keeps the turn going while a game copy with `--port 47620` (Claude's, never the user's) runs |
+| `decisions` | When Claude ends a turn | Keeps the turn going once when the reply asks a "Decision needed:" question and the `plan-change` skill was never loaded this session (below) |
+| `session-start` | When a session starts, is resumed, cleared or compacted | Tells Claude and the user of each mistake in `docs/MISTAKES.md` whose fix waits for the user's answer (`undecided_mistakes` in `tools/docs_check.py`) |
 
 - **Paths from the project's root:** the hooks name their scripts by `$CLAUDE_PROJECT_DIR`, and `line-endings` measures folders from it, since a `cd` leaves the shell (and the hook's `cwd`) in a subfolder.
 - **Blocking:** exit code 2, the reason on stderr for Claude; a question is the PreToolUse `ask` permission decision.
@@ -83,6 +85,10 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 - **The roadmap line** (`roadmap_problem`): a commit that changes code, as tests first counts it, changes `ROADMAP.md` too: each step's commit ticks or rewrites its line. An earlier commit's change does not count; finishing a merge is let through.
   - **An exception** is "No roadmap line: " and the reason in the commit message, for a small fix no line describes.
   - **Not seen:** whether the roadmap's change is the right one; a message given by `-F <file>`, so its reason goes in the command.
+- **Questions for the user** (`check_decisions`): the heading counts where it opens a line, after Markdown's marks at most. The reply comes with the event; whether the skill was loaded, by Claude or typed by the user, is read from the session's log.
+  - **Held once:** the second try passes even without the skill (`stop_hook_active`), so a turn can't loop.
+  - **Not seen:** a question without the heading, and whether the skill, once loaded, was followed.
+  - **Cost:** the log is read only when the heading is there.
 - **Cost:** about 80 ms a shell command (150 ms a `git commit`, about 300 ms with the docs read); the games check lists processes with `tasklist` and asks PowerShell for command lines only when a `game.exe` runs.
 - git's own hooks in `tools/githooks/` keep LF, which sh needs.
 - **Tests:** `python -I tools/hooks/test_claude_hooks.py`, each check's cases plus whole runs fed hook JSON.

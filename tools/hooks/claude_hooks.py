@@ -11,6 +11,8 @@ Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSO
   makefile      PreToolUse, Edit and Write: forbidden flags written into the Makefile
   line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
   games         Stop: Claude's own game copies (--port 47620) still running
+  decisions     Stop: a question for the user asked with the plan-change skill never loaded this session
+  session-start SessionStart: tells Claude and the user of mistakes whose fix waits for the user's answer
 Exit 2 blocks the call and shows stderr to Claude; a costly run prints a permission question instead.
 
 Run by hand, to get back work a command threw away (every file of the save, or those named):
@@ -113,6 +115,14 @@ MOST_FILES_NAMED = 5
 
 # Claude's own game copies always carry this port (drive-game skill); the user's copies never do.
 CLAUDE_GAME_PORT = re.compile(r"--port\s+47620\b")
+
+
+# A reply's question for the user: this opens a line (CLAUDE.md, "Working with the user"), after Markdown's marks at
+# most, so a sentence naming the heading is none.
+DECISION_HEADING = re.compile(r"^[ \t>#*_]*Decision needed:", re.MULTILINE)
+
+# How the session's log holds a skill's command typed by the user.
+TYPED_PLAN_CHANGE = "<command-name>/plan-change</command-name>"
 
 
 # One program a command line runs. words: its words, each quoted text one word without its quotes; text: as typed;
@@ -808,6 +818,68 @@ def check_games(event):
               f"'game.exe --port 47620 --send quit', Stop-Process any left, check Get-Process game (CLAUDE.md rule 1).")
 
 
+# The entries of a session's log, one JSON object a line; a line that can't be read is passed over, and a missing log
+# has none.
+def log_entries(path):
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").split("\n")
+    except OSError:
+        return []
+    entries = []
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+# Whether a session loaded plan-change: called by Claude, or typed by the user.
+def plan_change_loaded(entries):
+    for entry in entries:
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, str):
+            if entry.get("type") == "user" and TYPED_PLAN_CHANGE in content:
+                return True
+            continue
+        for part in content or []:
+            if (isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") == "Skill" and
+                    (part.get("input") or {}).get("skill") == "plan-change"):
+                return True
+    return False
+
+
+# The decisions check: keeps the turn going once when its reply asks the user to choose and plan-change was never
+# loaded, so the options are checked first. The reply comes from the event, as the log may lag behind it.
+def check_decisions(event):
+    if event.get("stop_hook_active") or not DECISION_HEADING.search(event.get("last_assistant_message") or ""):
+        return
+    if not plan_change_loaded(log_entries(event.get("transcript_path", ""))):
+        block("This reply asks a \"Decision needed:\" question, but the plan-change skill wasn't loaded this session. "
+              "Load it, check the question against it (each option's one pro the others lack, the table), then ask again.")
+
+
+# What a session's start says of the mistakes awaiting the user's answer (`waiting`, a line each), or None.
+def session_start_message(waiting):
+    if not waiting:
+        return None
+    return ("Mistakes whose fix waits for the user's answer (docs/MISTAKES.md). Ask about each, one a message, headed "
+            "\"Decision needed: mistake at <its count>\":\n" + "\n".join(f"- {line}" for line in waiting))
+
+
+# The session-start check. The docs check reads the table, so its rules live in one place; imported here, as only this
+# check needs it.
+def check_session_start(event):
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    import docs_check
+    message = session_start_message(docs_check.undecided_mistakes(REPO_ROOT))
+    if message is not None:
+        print(json.dumps({"systemMessage": message,
+                          "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": message}}))
+
+
 # Blocks the call: Claude Code shows stderr to Claude when the exit code is 2.
 def block(reason):
     print(reason, file=sys.stderr)
@@ -815,7 +887,8 @@ def block(reason):
 
 
 CHECKS = {"commands": check_commands, "makefile": check_makefile, "tests-first": check_edit,
-          "line-endings": check_line_endings, "games": check_games}
+          "line-endings": check_line_endings, "games": check_games, "decisions": check_decisions,
+          "session-start": check_session_start}
 
 if __name__ == "__main__":
     if sys.argv[1] == "bring-back":
