@@ -21,16 +21,21 @@ Makefile, flags, dependencies, packaging: `docs/architecture/build.md`.
 
 1. **IMPORTANT: close every game copy you start, in the same step** (`--port 47620 --send quit`, then `Get-Process game`). Never end a turn with one running; never touch the user's copy. How: `drive-game` skill.
 2. **IMPORTANT: research before building anything new:** how shipped games, engines and papers do it (sources, numbers), saved in `docs/` when substantial; explain the plan; build after the user's go. New work goes on `ROADMAP.md` before any code.
-3. **Tests first, and each seen to fail:** plant a bug in the code it guards, watch the test catch it, undo the bug (`add-test` skill). Run the suite only before committing finished work, and after merging into `main` only if `main` moved since branching. While iterating, build debug and release (each shows warnings the other hides) and let the user check by eye. Never `-DNDEBUG` or `-ffast-math`.
+   - **Every new feature and change of plan goes through the `plan-change` skill.**
+   - **One roadmap step at a time:** a step done is committed and told in a few lines; the next waits for the user's go.
+3. **Tests first, and each seen to fail:** plant a bug in the code it guards, watch the test catch it, undo the bug (`add-test` skill). Never `-DNDEBUG` or `-ffast-math`.
+   - A commit needs only its related tests (`--only`); the whole suite runs once, before merging (`merge-branch` skill).
+   - While iterating, build debug and release (each shows warnings the other hides) and let the user check by eye.
 4. **Layers:** a `src/` folder includes only from lower layers (`docs/LAYOUT.md`). Games never include `platform/`, `render/` or SDL (they run headless). Includes from the `src` root with the folder, never `../`.
 5. **Deterministic simulation:** inside ticks no clock reads, no containers ordered by address, job results in a fixed order. A component ticks change goes into `hashSimulationState`. Never read `Input` in a tick: edges reach ticks as commands.
 6. **Settings and commands:** every tunable lives in its system's settings struct, named once in its `visit()` (F5, `settings.cfg` and command line follow). Actions that are not values get a command, tested through `CommandRegistry::execute`. A feature's plan says how the command line reaches it.
 7. **No duplication:** search before writing; merge near-copies into one function; each tuning value in one named place. Exception: speed (keep the fast form, say why in a comment).
 8. **Shader maths** lives in `.glsl` libraries mirrored in C++ and tested (`.claude/rules/shader-mirror.md`).
-9. **Branches:** one per feature, descriptive commits. Merge into `main` with `--no-ff`, push, delete the branch locally and on GitHub.
+9. **Branches:** one per feature, descriptive commits, nothing committed on `main`. Finished work merges without asking, but a change to the picture or the feel waits for the user's look (`merge-branch` skill).
 10. Source files use CRLF; keep them.
 11. **Build for scale and performance, not ease:** pick the design whose cost grows with what is seen or changed, not with what exists, even when it is harder to build. Each plan says what its cost grows with; say plainly where a gain is negligible, and stage hard work so each step stays testable.
     - Offering choices: recommend that design and say what current engines do; ease is a pro, never the reason for a pick.
+    - Performance work comes last in a feature or stage: report a step's cost, but don't stop or reorder steps for it.
 12. **IMPORTANT: two failed tries, then stop and consult the user:** say what failed and why it might, and suggest research (how others solve it) or an outside-the-box approach. Work smarter, not harder: never a third blind attempt.
 
 ## Conventions
@@ -45,28 +50,16 @@ Makefile, flags, dependencies, packaging: `docs/architecture/build.md`.
 - `docs/LAYOUT.md`: folders and layers. `docs/architecture/`: how each system works, a file a system (listed in `docs/INDEX.md`); read a system's file before changing it.
 - Loaded on their own when you touch matching files: `src/<folder>/CLAUDE.md`, `tests/CLAUDE.md`, `.claude/rules/*.md`. Procedures: `.claude/skills/`.
 
-## Where new information goes
+## Docs
 
-Pick the narrowest home. One home per fact; elsewhere, link to it.
+- **Where each fact goes, how docs are written, budgets:** `.claude/rules/docs.md` (loads with any `.md`). Over budget: `compact-docs` skill. **Never lose meaning.**
+- Each feature branch: its `ROADMAP.md` line ticked, its build log entry, its architecture section rewritten, and `README.md` if players see it. End of a phase: `docs-review` skill.
+- **A rule, not a memory:** before saving a memory, ask whether it could be a rule instead (this file, a rule in `.claude/rules/`, a skill, or a hook if a script can check it). If so, write it there. Memory keeps only dated reminders and private facts that can't go in the public repo.
 
-| Kind | Home |
-|---|---|
-| A step, planned or done: one short line (120 characters of prose, `testDocs`), its branch, the doc with its plan; choices, numbers and findings go in the research doc and the build log | `ROADMAP.md` |
-| How it works now | `docs/architecture/<system>.md` |
-| Why, what was tried and measured (at most 10 bullets a branch) | the current phase's last part in `docs/buildlog/` (listed in `docs/BUILDLOG.md`) |
-| Research and sources | `docs/research/<TOPIC>.md`, listed in `docs/INDEX.md` |
-| Learning the engine (prose) | a chapter in `docs/guide/` (listed in `docs/ENGINE_GUIDE.md`), at the end of a phase |
-| Features, controls (the packaged demo reads `## Controls`) | `README.md` |
-| A rule for almost every task | this file |
-| A rule for one folder | `src/<folder>/CLAUDE.md` |
-| A rule across folders | `.claude/rules/<name>.md` with `paths:` |
-| A procedure | `.claude/skills/<name>/SKILL.md` |
-| A check a tool can make | a test, not a rule |
+## Working with the user
 
-- Dense: bullets and tables, no history or dates outside `BUILDLOG.md` and `ROADMAP.md`.
-- When behaviour changes, rewrite its section; do not append. A new rule removes or merges what it replaces.
-- Budgets: this file 8 KB; each folder `CLAUDE.md` and rule 4 KB; `README.md` 20 KB; each architecture file 20 KB, past which it splits into narrower topics.
-- **Compact, never lose meaning:** shorter wording is fine; every fact, number, reason and source survives, moved to its home when over budget. Delete only what is no longer true, or a duplicate (name the home kept). Before each commit the `commands` hook names what vanished from every doc; tell the user what was dropped and why.
-- Each feature branch: tick its `ROADMAP.md` line, add its `BUILDLOG.md` entry, update its architecture section, and `README.md` if players see it. Before each commit, `tools/docs_reminder.ps1` names code whose architecture doc did not change; an architecture file claims folders with a `Covers:` line.
-- **A rule, not a memory:** before saving a memory, ask whether it could be a rule instead (CLAUDE.md, a rule in `.claude/rules/`, a skill, or a hook if a script can check it). If so, write it there. Memory keeps only dated reminders and private facts that can't go in the public repo.
-- End of a phase: `docs-review` skill.
+- **A question for the user is headed "Decision needed:",** one a message, never tucked into a report; options and a recommendation as the `plan-change` skill says.
+- **The user judges pictures and simulations by eye:** no game runs, captures, GPU timings or slow tests unasked. Build, run the CPU tests, then say exactly what to look at: game, view, keys, settings.
+- **"Set X so I can see it" goes in `settings.cfg`,** never in the code's defaults, with no test run; set it for them and say its state.
+- Long runs (suite, builds, measurements) go in the background while other work goes on. Before saying one is still going, look at its log and process.
+- Commands for the user to type need no `PATH` prefix. A session's end, or "new session": `new-session` skill.

@@ -20,7 +20,9 @@ Each step is one short line: what it builds, its branch names (for `git log`) an
   - Cloth, rigid bodies, ragdolls and global illumination are built by hand: they are the point.
 - Measure before optimising; costly graphics (ray tracing, GI quality) are settings that scale down to typical GPUs.
 
-**Order of work:** phase numbers are names, kept so the docs' references hold. After phase 6 the order is 16, 19 (the docs, taken ahead of the forest), 18 (a forest showcase; its shadow and level popping wait for 21), 21 (virtual geometry and shadows), 23 (a code review for readability), 22 (a cheaper reflection probe), 20 (clouds and weather) and 17 (rendering), then 7 onwards, as the phases sit in this file.
+**Status:** phase 24, the workflow, is current; phase 21 (stage 4, step 4d) goes on after it.
+
+**Order of work:** the first open step of the current phase is the next one; a change of order is made here first. Phase numbers are names, kept so the docs' references hold. After phase 6 the order is 16, 19 (the docs, taken ahead of the forest), 18 (a forest showcase; its shadow and level popping wait for 21), 24 (the workflow), 21 (virtual geometry and shadows), 23 (a code review for readability), 22 (a cheaper reflection probe), 20 (clouds and weather) and 17 (rendering), then 7 onwards, as the phases sit in this file.
 
 ---
 
@@ -319,7 +321,7 @@ The docs cut down and kept down, taken ahead of the forest at the user's request
 
 ---
 
-## Phase 18: A jungle valley showcase ← current
+## Phase 18: A jungle valley showcase (open steps wait for phase 21)
 
 A fourth game (`--game forest`): a jungle valley kilometres across with mist, sandstone pillars hundreds of metres tall, floating islands of rock and forest, and colossal machines half reclaimed by the green. Realistic: scanned CC0 plants, rocks and textures on generated pillars, islands, structures and trees, judged with the typical GPU setup on. Added Nov 13 2026 before phase 17; how it was re-planned: `docs/buildlog/phase-18-1.md` (`valley-replan`, `rough-valley`).
 
@@ -453,6 +455,26 @@ A fourth game (`--game forest`): a jungle valley kilometres across with mist, sa
   - [x] The golden views' scene in the slow tests (`golden-views-slow`)
 
 **Milestone:** with the typical GPU setup, the scale is felt from the valley's rim (pillars, floating islands and the Monolith layered into kilometres of haze), and walking down through the jungle to the Monolith's foot looks lush and alive (wind in leaves and vines, light through the canopy, mist in the valley) by day and at dusk, at a frame rate a mid-range GPU holds (measured on the laptop's RTX 4070, 8 GB).
+
+---
+
+## Phase 24: The workflow brought up to Caracal's ← current
+
+The rules, skills, hooks and checks of the user's language project, which started from ours and grew past them, adapted to the engine. What was chosen and left out: `docs/buildlog/tools-2.md`.
+
+- [ ] Rules and skills: planning, merging, sessions, compacting; memory notes made rules; the docs rules apart (`workflow-skills`)
+- [ ] The mistakes record: what can still go wrong, counted, a fix proposed at 3; what something stops, apart
+- [ ] The docs check in Python, before every commit, with a check for personal details; the C++ one deleted
+- [ ] Hooks
+  - [ ] Code refused until the branch has changed a test, checked at the edit; an exception gives its reason
+  - [ ] Refused: `sed -i`, work thrown away in a chain, merging or pushing uncommitted files, any commit on `main`
+  - [ ] Refused: a code commit without its roadmap line; builds and tests at normal priority
+  - [ ] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at a session's start
+- [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
+- [ ] The suite runs the Python tests too, and only the docs check when only docs changed
+- [ ] Decide: LF line endings everywhere, in place of CRLF
+
+**Milestone:** each rule a script can check is checked by one, each with a test seen to fail, and a session starts and ends by the skills.
 
 ---
 
