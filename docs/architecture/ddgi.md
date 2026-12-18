@@ -2,7 +2,7 @@
 
 Covers: `src/render/gpu/ddgi`, `src/render/gpu/ddgi_shared.h`, `src/render/gpu/ddgi_sampling`, `src/render/vulkan/vulkan_ddgi`, `assets/shaders/ddgi.glsl`, `assets/shaders/ddgi_sampling.glsl`, `assets/shaders/ddgi_volume.glsl`, `assets/shaders/ddgi_update.glsl`, `assets/shaders/ddgi_trace.comp`, `assets/shaders/ddgi_mirror.comp`, `assets/shaders/ddgi_seed.comp`, `assets/shaders/ddgi_share.comp`, `assets/shaders/ddgi_update_irradiance.comp`, `assets/shaders/ddgi_update_distance.comp`, `assets/shaders/ddgi_probes.vert`, `assets/shaders/ddgi_probes.frag`, `assets/shaders/scene_probes.glsl`, `assets/shaders/scene_probe_states.glsl`, `assets/shaders/scene_probe_cascades.glsl`, `assets/shaders/ray_hit_lighting.glsl`, `assets/shaders/fibonacci.glsl`
 
-**On hold:** off by default (`GlobalIlluminationSettings::enabled` and the ray tracing master switch), tests parked (`runParkedTests`); resumes in phase 17.
+**On hold:** off by default (`GlobalIlluminationSettings::enabled` and the ray tracing master switch), tests parked (`parkedTests`); resumes in phase 17.
 
 Bounce light from probes traced with hardware ray queries (`ray-tracing.md`). Method, formulas and the papers' numbers: `docs/research/ILLUMINATION.md`. Placement, relocation and states: `ddgi-cascades.md`. Fast lights, ray budget, adaptive memory, scene events, sharing: `ddgi-memory.md`.
 

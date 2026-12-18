@@ -22,9 +22,19 @@ RUNS_FOLDER = Path(__file__).resolve().parent.parent / "build" / "runs"
 # A line of a command's output telling its progress: this, then a JSON object.
 MESSAGE_MARK = "##progress "
 
+# What the command and everything it starts find in their environment: Ninja puts NINJA_STATUS before each step it names
+# (%P: the share of the time it predicts from its last builds), and the engine's test program tells its steps.
+TOLD_TO_TELL = {"NINJA_STATUS": MESSAGE_MARK + '{"done": %f, "total": %t, "percent": "%P"} ', "PROGRESS_LINES": "1"}
+
+# The folders of a path.
+FOLDERS = re.compile(r"\S*[/\\]")
+
 # The starter writes its status at least this often; a status older than STOPPED_SECONDS belongs to a killed one.
 BEAT_SECONDS = 1.0
 STOPPED_SECONDS = 5.0
+
+# A job over sooner opens no window.
+OPENS_AFTER_SECONDS = 3.0
 
 # How long the window stays after the last job ended: longer when one failed, to be read.
 CLOSES_AFTER_SECONDS = 5.0
@@ -48,15 +58,18 @@ MOST_SHARE = 0.99
 KEPT_SECONDS = 86400
 
 
-# The message in a line of output, or None for ordinary output.
+# The message in a line of output, or None for ordinary output. Text after the object is the step.
 def message_in(line):
     if not line.startswith(MESSAGE_MARK):
         return None
     try:
-        message = json.loads(line[len(MESSAGE_MARK):])
+        message, end = json.JSONDecoder().raw_decode(line, len(MESSAGE_MARK))
     except ValueError:
         return None
-    return message if isinstance(message, dict) else None
+    if not isinstance(message, dict):
+        return None
+    after = FOLDERS.sub("", line[end:]).strip()
+    return {**message, "step": after} if after else message
 
 
 # A job's progress from its messages. Steps differ in length, so each counts by its time last run (`last`, as `times`
@@ -65,11 +78,12 @@ class Progress:
     def __init__(self, last, now):
         self.last = last
         self.started = now
+        self.last_count = now
         self.measured = {}
         self.steps = []
         whole = last.get("total", 0.0)
         self.fields = {"steps_done": 0, "steps_total": 0, "step": "", "note": "", "expected_done": 0.0,
-                       "expected_total": whole, "step_expected": whole, "step_started": now}
+                       "expected_total": whole, "step_expected": whole, "step_started": now, "paced_from": now}
 
     def expected(self, step):
         known = self.last.get("steps", {})
@@ -83,13 +97,19 @@ class Progress:
         if "steps" in message:
             self.steps = message["steps"]
             fields.update(steps_done=0, steps_total=len(self.steps), step="", expected_done=0.0, step_expected=0.0,
-                          expected_total=sum(self.expected(step) for step in self.steps))
+                          paced_from=now, expected_total=sum(self.expected(step) for step in self.steps))
         if "start" in message:
             self.finish(now)
             fields.update(step=message["start"], step_expected=self.expected(message["start"]), step_started=now)
         if "total" in message:
-            fields.update(steps_done=message.get("done", 0), steps_total=message["total"], step=message.get("step", ""),
-                          expected_done=message.get("done", 0), expected_total=message["total"], step_expected=0.0)
+            done, total = message.get("done", 0), message["total"]
+            if done < fields["steps_done"]:  # a new part: it began when the one before ended
+                fields["paced_from"] = self.last_count
+            self.last_count = now
+            percent = message.get("percent", "").strip(" %")
+            weight = (int(percent), 100) if percent.isdigit() else (done, total)
+            fields.update(steps_done=done, steps_total=total, step=message.get("step", ""), expected_done=weight[0],
+                          expected_total=weight[1], step_expected=0.0)
         if "note" in message:
             fields["note"] = message["note"]
 
@@ -121,14 +141,14 @@ def clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02}"
 
 
-# The time left if the rest goes at the pace so far: elapsed (1 - p) / p.
+# The time left if the rest goes at the pace so far: elapsed (1 - p) / p, from the start of the command's part.
 def time_left(job, now):
     done = share(job, now)
     if done is None or done < LEAST_SHARE_FOR_TIME:
         return ""
     if done >= MOST_SHARE:
         return "longer than last time"
-    return clock((now - job["started"]) * (1.0 - done) / done) + " left"
+    return clock((now - job["paced_from"]) * (1.0 - done) / done) + " left"
 
 
 # When a job ended, its last beat for one killed; None while it runs.
@@ -262,8 +282,11 @@ def remove_old_runs(folder):
             pass
 
 
-# Runs the command, telling the window; returns its exit code.
-def run_job(command, name, folder, with_window):
+# Runs the command, telling the window; returns its exit code. Its processes inherit the priority (Windows passes below
+# normal on), so every core can build while the user is in a call or a game.
+def run_job(command, name, folder, with_window, priority=subprocess.BELOW_NORMAL_PRIORITY_CLASS):
+    if "/" in command[0]:  # Windows finds no program by a relative path with forward slashes
+        command = [os.path.abspath(command[0]), *command[1:]]
     folder.mkdir(parents=True, exist_ok=True)
     remove_old_runs(folder)
     plain_name = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "job"
@@ -285,8 +308,10 @@ def run_job(command, name, folder, with_window):
             tell()
 
     tell()
+    opening = threading.Timer(OPENS_AFTER_SECONDS, open_window, [folder])
+    opening.daemon = True
     if with_window:
-        open_window(folder)
+        opening.start()
     beating = threading.Thread(target=beat, daemon=True)
     beating.start()
     with open(log_file, "w", encoding="utf-8", newline="\n") as log:
@@ -299,7 +324,7 @@ def run_job(command, name, folder, with_window):
 
         try:
             with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
-                                  errors="replace") as running:
+                                  errors="replace", env={**os.environ, **TOLD_TO_TELL}, creationflags=priority) as running:
                 for line in running.stdout:
                     message = message_in(line)
                     if message is None:
@@ -312,6 +337,7 @@ def run_job(command, name, folder, with_window):
         except OSError as error:
             put(f"{command[0]} could not be started: {error}\n")
             code = 127
+    opening.cancel()
     over.set()
     beating.join()
     ended = time.time()
@@ -328,6 +354,7 @@ def main():
     parser.add_argument("--name", help="what the window calls it (the command's program by default)")
     parser.add_argument("--folder", type=Path, default=RUNS_FOLDER, help=argparse.SUPPRESS)
     parser.add_argument("--no-window", action="store_true", help="only the log and the status")
+    parser.add_argument("--normal-priority", action="store_true", help="for a command that measures time")
     parser.add_argument("--window", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
@@ -338,7 +365,8 @@ def main():
     if not command:
         parser.error("no command given")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    return run_job(command, arguments.name or Path(command[0]).stem, arguments.folder, not arguments.no_window)
+    priority = subprocess.NORMAL_PRIORITY_CLASS if arguments.normal_priority else subprocess.BELOW_NORMAL_PRIORITY_CLASS
+    return run_job(command, arguments.name or Path(command[0]).stem, arguments.folder, not arguments.no_window, priority)
 
 
 if __name__ == "__main__":

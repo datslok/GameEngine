@@ -58,11 +58,11 @@ tests: $(CONFIGURED)
 test: tests
 	./$(PROGRAMS)/tests.exe
 
-# The slow tests (tests/test_main.cpp, runSlowTests): vertex block descent and its coarse levels, left out of make test.
+# The slow tests (tests/test_main.cpp, slowTests): vertex block descent and its coarse levels, left out of make test.
 test-slow: tests
 	./$(PROGRAMS)/tests.exe --slow
 
-# The tests of work on hold (tests/test_main.cpp, runParkedTests): the light probes and the cloth, left out of make test.
+# The tests of work on hold (tests/test_main.cpp, parkedTests): the light probes and the cloth, left out of make test.
 test-parked: tests
 	./$(PROGRAMS)/tests.exe --parked
 

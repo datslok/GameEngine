@@ -1,6 +1,6 @@
 # Build
 
-Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
+Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`
 
 CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the makefile gives both short names.
 

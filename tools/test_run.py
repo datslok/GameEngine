@@ -3,12 +3,18 @@
 Run from the repo root: python -I -B tools/test_run.py (docs/architecture/progress-window.md)
 """
 
+import contextlib
+import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
@@ -20,7 +26,7 @@ import run  # noqa: E402
 def status(**changes):
     base = {"name": "Tests", "started": 100.0, "ended": None, "code": None, "steps_done": 0, "steps_total": 0, "step": "",
             "note": "", "expected_done": 0.0, "expected_total": 0.0, "step_expected": 0.0, "step_started": 100.0,
-            "log": "build/runs/tests.log", "beat": 100.0}
+            "paced_from": 100.0, "log": "build/runs/tests.log", "beat": 100.0}
     return {**base, **changes}
 
 
@@ -50,6 +56,28 @@ class Weights(unittest.TestCase):
         self.assertEqual((progress.fields["expected_done"], progress.fields["expected_total"]), (3, 12))
         self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"], progress.fields["step"]), (3, 12, "vec3.cpp"))
 
+    # Ninja weighs its steps itself: its share fills the bar, its count is only shown. A share it can't tell is the count's.
+    def test_ninjas_share(self):
+        progress = run.Progress({}, 100.0)
+        progress.message({"done": 1, "total": 4, "percent": " 75%", "step": "x"}, 103.0)
+        self.assertEqual((progress.fields["expected_done"], progress.fields["expected_total"]), (75, 100))
+        self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"]), (1, 4))
+        progress.message({"done": 2, "total": 4, "percent": "  ?%", "step": "x"}, 104.0)
+        self.assertEqual((progress.fields["expected_done"], progress.fields["expected_total"]), (2, 4))
+
+    # A command in parts (CMake run again, the build, then the tests) starts the bar over at each: the pace is the new
+    # part's own, not slowed by the time before it.
+    def test_each_part_has_its_own_pace(self):
+        progress = run.Progress({}, 100.0)
+        self.assertEqual(progress.fields["paced_from"], 100.0)
+        progress.message({"done": 1, "total": 2}, 110.0)
+        progress.message({"done": 2, "total": 2}, 120.0)
+        self.assertEqual(progress.fields["paced_from"], 100.0)
+        progress.message({"done": 1, "total": 50}, 121.0)
+        self.assertEqual(progress.fields["paced_from"], 120.0)
+        progress.message({"steps": ["a", "b"]}, 150.0)
+        self.assertEqual(progress.fields["paced_from"], 150.0)
+
     # With no steps the whole run is one, as long as last time.
     def test_no_steps_uses_the_last_total(self):
         self.assertEqual(run.Progress({"total": 40.0}, 100.0).fields["step_expected"], 40.0)
@@ -61,6 +89,13 @@ class Weights(unittest.TestCase):
         progress.message({"start": "a"}, 100.0)
         progress.finish(102.0)
         self.assertEqual(progress.times(1, 102.0), {"total": 9.0, "steps": {"a": 2.0, "b": 8.0}})
+
+    # Text after the object names the step, its folders left out: Ninja puts what it builds there.
+    def test_text_after_the_object_is_the_step(self):
+        self.assertEqual(run.message_in('##progress {"done": 1} Building CXX object CMakeFiles/engine.dir/src/core/vec3.cpp.obj\n'),
+                         {"done": 1, "step": "Building CXX object vec3.cpp.obj"})
+        self.assertEqual(run.message_in('##progress {"done": 1} Linking CXX executable E:\\Code\\build\\tests.exe\n')["step"],
+                         "Linking CXX executable tests.exe")
 
     # A line that looks like a message but is not one is ordinary output.
     def test_messages_are_told_from_output(self):
@@ -86,6 +121,7 @@ class Rows(unittest.TestCase):
     def test_time_left(self):
         half = status(expected_done=5.0, expected_total=10.0)
         self.assertEqual(run.time_left(half, 120.0), "0:20 left")
+        self.assertEqual(run.time_left({**half, "paced_from": 110.0}, 120.0), "0:10 left")
         self.assertEqual(run.time_left(status(expected_done=0.1, expected_total=10.0), 120.0), "")
         self.assertEqual(run.time_left(status(expected_total=10.0, step_expected=10.0), 130.0), "longer than last time")
 
@@ -137,9 +173,11 @@ class Starter(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
 
-    def start(self, code, name="Some job"):
+    # Without what a starter running these tests set, or a test of it would pass by the outer one's.
+    def start(self, code, name="Some job", options=()):
+        plain = {name: value for name, value in os.environ.items() if name not in run.TOLD_TO_TELL}
         return subprocess.run([sys.executable, "-I", str(TOOLS / "run.py"), "--folder", str(self.folder), "--no-window", "--name", name,
-                               "--", sys.executable, "-I", "-X", "utf8", "-c", code], capture_output=True, encoding="utf-8", timeout=60)
+                               *options, "--", sys.executable, "-I", "-X", "utf8", "-c", code], env=plain, capture_output=True, encoding="utf-8", timeout=60)
 
     def job(self):
         [file] = self.folder.glob("*.status.json")
@@ -159,6 +197,35 @@ class Starter(unittest.TestCase):
         self.assertIsNotNone(job["ended"])
         self.assertEqual(Path(job["log"]).read_text(encoding="utf-8").split("\n")[0], "\u00e6 hello")
 
+    # The command's processes run below normal priority (0x4000), so a call or a game keeps the CPU; normal (0x20) if asked.
+    def test_priority(self):
+        child = "import ctypes; print('class', hex(ctypes.windll.kernel32.GetPriorityClass(ctypes.c_void_p(-1))))"
+        code = f"import subprocess, sys; subprocess.run([sys.executable, '-I', '-c', {child!r}])"
+        self.assertIn("class 0x4000", self.start(code).stdout)
+        self.assertIn("class 0x20", self.start(code, options=["--normal-priority"]).stdout)
+
+    # Ninja started by the command, however deep, tells its steps.
+    def test_ninja_is_told_how_to_count(self):
+        self.start("import os\nprint(os.environ['NINJA_STATUS'].replace('%f', '3').replace('%t', '4').replace('%P', ' 60%') + 'Building a/b.o')")
+        job = self.job()
+        self.assertEqual((job["steps_done"], job["steps_total"], job["step"]), (3, 4, "Building b.o"))
+        self.assertEqual((job["expected_done"], job["expected_total"]), (60, 100))
+
+    # The engine's test program tells its steps when this is set.
+    def test_programs_are_told_to_tell(self):
+        self.assertIn("told 1", self.start("import os; print('told', os.environ['PROGRESS_LINES'])").stdout)
+
+    # A job over within a few seconds opens no window; a longer one does, once.
+    def test_the_window_waits(self):
+        opened = []
+        with mock.patch.object(run, "open_window", opened.append), mock.patch.object(run, "OPENS_AFTER_SECONDS", 0.5), \
+                contextlib.redirect_stdout(io.StringIO()):
+            run.run_job([sys.executable, "-I", "-c", "pass"], "short", self.folder, True)
+            time.sleep(0.8)
+            self.assertEqual(opened, [])
+            run.run_job([sys.executable, "-I", "-c", "import time; time.sleep(1.5)"], "long", self.folder, True)
+            self.assertEqual(opened, [self.folder])
+
     # The second run knows how long the first took.
     def test_times_are_kept(self):
         self.start("print(1)")
@@ -167,6 +234,14 @@ class Starter(unittest.TestCase):
             file.unlink()
         self.start("print(1)")
         self.assertGreater(self.job()["expected_total"], 0)
+
+    # build/tests.exe: Windows itself finds no program by a relative path with forward slashes.
+    def test_a_program_by_its_relative_path(self):
+        (self.folder / "sub").mkdir()
+        shutil.copy(Path(os.environ["SystemRoot"]) / "System32" / "whoami.exe", self.folder / "sub" / "program.exe")
+        ran = subprocess.run([sys.executable, "-I", str(TOOLS / "run.py"), "--folder", str(self.folder), "--no-window", "--",
+                              "sub/program.exe"], cwd=self.folder, capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stdout)
 
     def test_a_command_that_does_not_exist(self):
         ran = subprocess.run([sys.executable, "-I", str(TOOLS / "run.py"), "--folder", str(self.folder), "--no-window", "--",
@@ -180,7 +255,6 @@ class Starter(unittest.TestCase):
         running = subprocess.Popen([sys.executable, "-I", str(TOOLS / "run.py"), "--folder", str(self.folder), "--no-window", "--",
                                     sys.executable, "-c", "import time; time.sleep(3)"], stdout=subprocess.DEVNULL)
         try:
-            import time
             time.sleep(2.2)
             job = self.job()
             self.assertIsNone(job["ended"])

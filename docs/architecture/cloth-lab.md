@@ -2,7 +2,7 @@
 
 Covers: `src/games/clothlab/`
 
-`ClothLabGame` (`--game clothlab`, title "Cloth lab"): a station per cloth milestone on a plain floor. The solver it drives: `cloth.md`. Tests: `cloth_lab_test`, `cloth_lab_dress_test` (parked with the cloth: `runParkedTests`).
+`ClothLabGame` (`--game clothlab`, title "Cloth lab"): a station per cloth milestone on a plain floor. The solver it drives: `cloth.md`. Tests: `cloth_lab_test`, `cloth_lab_dress_test` (parked with the cloth: `parkedTests`).
 
 ## Layout (`cloth_lab_layout`)
 
