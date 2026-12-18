@@ -104,3 +104,8 @@
   - **Opening it** was tried three ways on this PC: through `conhost.exe` it closed at once or took the keyboard; plainly, in Windows Terminal, it was up in half a second and never took it, in three tries.
   - **Planted bugs caught: 30 of 30.**
   - **CMake with Ninja next** (the user's choice, Dec 18 2026), before the builds' bars. The gain in speed is small: with nothing to do make takes 0.8 s (7.9 s the first time). The reason is that Ninja rebuilds only the files whose command changed, where all 40 commits to the makefile rebuilt everything; it also counts its steps.
+- `roadmap-line-hook` (Dec 18 2026): a code commit without `ROADMAP.md` refused; how it works: `docs/architecture/build.md`.
+  - **The order changed, the user's choice:** the hooks that don't depend on the build tool come before CMake, since they guard its work; those that recognise build commands come after, or they would be written twice.
+  - **Every code commit, not once a branch:** over the last 100 merges, 16 of 102 code commits left the roadmap out, whole stages among them; once a branch would have caught 6 of 82 branches.
+  - **An exception with its reason,** which Caracal's check lacks: several of the 16 were small fixes, where the rule alone would ask for a pointless edit.
+  - **Planted bugs caught: 12 of 12.**

@@ -473,7 +473,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] Code refused until a test has changed since the last code commit; an exception gives its reason (`tests-first-hook`)
   - [x] Refused: `sed -i`, merging or pushing uncommitted files, any commit on `main` (`refused-commands`)
   - [x] Work thrown away: saved first, refused in a chain (`refused-commands`)
-  - [ ] Refused: a code commit without its roadmap line (`roadmap-line-hook`)
+  - [x] Refused: a code commit without its roadmap line; an exception gives its reason (`roadmap-line-hook`)
   - [ ] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at a session's start
   - [ ] Forbidden flags refused only in a command that builds, not in text naming one beside "makefile"
 - [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes

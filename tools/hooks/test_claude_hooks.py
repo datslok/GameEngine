@@ -493,6 +493,7 @@ class TestsFirst(OwnRepo):
         self.git("config", "branch.feature.noNewTests", "a rename")
         self.assertEdit("src/a.cpp", refused=False)
         self.write("src/a.cpp", "int b;")
+        self.write("ROADMAP.md", "ticked")
         self.assertIn("No new tests: a rename", self.assertCommit("b", refused=True))
         self.assertCommit("b. No new tests: a rename", refused=False)
         self.commit("b. No new tests: a rename")
@@ -529,6 +530,72 @@ class TestsFirst(OwnRepo):
     def test_commit_catches_a_new_file(self):
         self.write("src/new/b.cpp", "int b;")
         self.assertIn("src/new/b.cpp", self.assertCommit("b", refused=True))
+
+
+# A code commit brings its roadmap line (CLAUDE.md rule 2). Each test changes a test file too where it changes code, so
+# only the roadmap can refuse it.
+class RoadmapLine(OwnRepo):
+    def change_code(self, path="src/a.cpp"):
+        self.write("tests/a_test.cpp", f"// for {path}")
+        self.write(path, "int b;")
+
+    def test_code_alone_is_refused(self):
+        self.change_code()
+        reason = self.assertCommit("b", refused=True)
+        self.assertIn("ROADMAP.md", reason)
+        self.assertIn("src/a.cpp", reason)
+        self.assertIn("No roadmap line:", reason)
+
+    def test_code_with_the_roadmap_passes(self):
+        self.change_code()
+        self.write("ROADMAP.md", "ticked")
+        self.assertCommit("b", refused=False)
+
+    # A roadmap change already committed is an earlier step's: each code commit brings its own.
+    def test_an_earlier_roadmap_commit_does_not_count(self):
+        self.write("ROADMAP.md", "planned")
+        self.commit("plan")
+        self.change_code()
+        self.assertIn("ROADMAP.md", self.assertCommit("b", refused=True))
+
+    def test_another_roadmap_file_does_not_count(self):
+        self.change_code()
+        self.write("docs/ROADMAP.md", "other")
+        self.assertCommit("b", refused=True)
+
+    def test_a_reason_passes(self):
+        self.change_code()
+        self.assertCommit("b. No roadmap line: a fix after the user's look", refused=False)
+
+    # A message given as a heredoc holds its reason too.
+    def test_a_reason_in_a_heredoc_passes(self):
+        self.change_code()
+        line = "git commit -a -F - <<'END'\nb\n\nNo roadmap line: a typo\nEND"
+        result = self.run_copy("commands", {"command": line})
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_an_empty_reason_is_none(self):
+        self.change_code()
+        for message in ["b. No roadmap line:", "b. No roadmap line: ", "b. No roadmap line: <why>",
+                        "b. No roadmap line:\nmore"]:
+            self.assertIn("ROADMAP.md", self.assertCommit(message, refused=True))
+
+    def test_commits_without_code_pass(self):
+        self.write("tests/a_test.cpp", "// changed")
+        self.write("README.md", "docs")
+        self.assertCommit("tests and docs", refused=False)
+
+    # Each merged commit brought its line already.
+    def test_finishing_a_merge_passes(self):
+        self.write("src/a.cpp", "int ours;")
+        self.commit("ours")
+        self.git("checkout", "-q", "main")
+        self.write("src/a.cpp", "int theirs;")
+        self.commit("theirs")
+        self.git("checkout", "-q", "feature")
+        subprocess.run(["git", "-C", str(self.root), "merge", "main"], capture_output=True)
+        self.change_code()
+        self.assertCommit("Merge main", refused=False)
 
 
 # The refusals that ask git, and the save before work is thrown away.
@@ -569,6 +636,7 @@ class RefusedCommands(OwnRepo):
     def test_tests_first_on_a_branch_made_in_the_line(self):
         self.git("checkout", "-q", "main")
         self.write("src/a.cpp", "int b;")
+        self.write("ROADMAP.md", "ticked")
         self.assertIn("branch.x.noNewTests", self.assertLine("git checkout -b x && git commit -am b", refused=True))
         self.write("tests/a_test.cpp", "// changed")
         self.assertLine("git checkout -b x && git commit -am b", refused=False)

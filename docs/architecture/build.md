@@ -59,7 +59,7 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 
 | Check | When | Does |
 |---|---|---|
-| `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG` or `-ffast-math`; blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; saves uncommitted work before a command throws it away (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
+| `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG` or `-ffast-math`; blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
 | `tests-first` | Before an Edit or Write of code, and (in `commands`) before a commit | Blocks code while no test has changed since the branch's last code commit (below) |
 | `makefile` | Before an Edit or Write of the Makefile | Blocks the two flags outside comments |
 | `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
@@ -80,6 +80,9 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
   - **Worked out from git each time,** nothing saved: the uncommitted and new files, plus the branch's own commits back to its last one holding code. Merged commits and deleted tests do not count; resolving a merge is let through.
   - **An exception** is git's setting `branch.<branch>.noNewTests`, which goes with the branch when it is deleted. The commit message must hold "No new tests: " and the reason, which uses it up. `main` takes none.
   - **Not seen:** whether the test is any good, or was seen to fail (`add-test` skill); code a script writes is seen only at the commit.
+- **The roadmap line** (`roadmap_problem`): a commit that changes code, as tests first counts it, changes `ROADMAP.md` too: each step's commit ticks or rewrites its line. An earlier commit's change does not count; finishing a merge is let through.
+  - **An exception** is "No roadmap line: " and the reason in the commit message, for a small fix no line describes.
+  - **Not seen:** whether the roadmap's change is the right one; a message given by `-F <file>`, so its reason goes in the command.
 - **Cost:** about 80 ms a shell command (150 ms a `git commit`, about 300 ms with the docs read); the games check lists processes with `tasklist` and asks PowerShell for command lines only when a `game.exe` runs.
 - git's own hooks in `tools/githooks/` keep LF, which sh needs.
 - **Tests:** `python -I tools/hooks/test_claude_hooks.py`, each check's cases plus whole runs fed hook JSON.
