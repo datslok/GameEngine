@@ -21,7 +21,7 @@
 namespace fs = std::filesystem;
 
 namespace {
-    // The budgets the root CLAUDE.md states ("Where new information goes"): what loads into every session is kept
+    // The budgets .claude/rules/docs.md states: what loads into every session is kept
     // small, and a reference file past its budget splits into narrower topics.
     constexpr std::uintmax_t rootClaudeBudget = 8 * 1024;
     constexpr std::uintmax_t folderRuleBudget = 4 * 1024;
@@ -800,7 +800,7 @@ namespace {
     }
 
     /*
-    * Every ROADMAP.md step a short bullet (the root CLAUDE.md, "Where new information goes"): what is built and its
+    * Every ROADMAP.md step a short bullet (.claude/rules/docs.md): what is built and its
     * branches, no dates; the choices, plans and measurements live in the research docs and the build log it links.
     */
     void checkRoadmapSteps(Problems& problems) {

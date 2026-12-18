@@ -73,3 +73,8 @@
   - **Found:** a bare URL took its sentence's comma, so the same link looked gone; git's output was read in the Windows code page, which would have garbled non-ASCII docs (now UTF-8 for every check).
   - **History masked losses** (found live: the budgets line deleted from `CLAUDE.md` passed, its sizes being in the build log): history now keeps only history's facts; a fact moved into the build log on purpose is flagged, a cheap false alarm.
   - **Checked:** 5 planted bugs caught (moved facts counted as gone, one-digit counts kept, no limit, units dropped, history keeping all); about 0.3 s a commit.
+- `workflow-skills` (Dec 18 2026): phase 24 begins, the workflow brought up to Caracal's (the user's language project), which started as a copy of ours and grew; its rules, skills, hooks, mistakes files and roadmap were read in full first.
+  - **Lacking here:** planning, merging and ending a session were memory notes, loaded only as one-line hooks; nothing ran the hooks' own 23 tests; the roadmap marked phase 18 as current while 21 was built; the progress note had grown to 15 KB of history.
+  - **The user's choice, tests first:** a hook at the edit refuses code until the branch has changed a test. Caracal's check at the commit sees only the order of commits, which code written first and stashed passes; tests and code in one commit, recommended first, would not have held the order at all.
+  - **Different from Caracal:** finished work merges unasked, except what changes the picture or the feel, which waits for the user's look. A recommendation carries the cost and current engines table, after two easier designs were recommended on Nov 25.
+  - **Left out:** Caracal's language checks and cheat sheets; `.clang-format`, which is phase 23's.
