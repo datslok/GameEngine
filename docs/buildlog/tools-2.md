@@ -78,3 +78,6 @@
   - **The user's choice, tests first:** a hook at the edit refuses code until the branch has changed a test. Caracal's check at the commit sees only the order of commits, which code written first and stashed passes; tests and code in one commit, recommended first, would not have held the order at all.
   - **Different from Caracal:** finished work merges unasked, except what changes the picture or the feel, which waits for the user's look. A recommendation carries the cost and current engines table, after two easier designs were recommended on Nov 25.
   - **Left out:** Caracal's language checks and cheat sheets; `.clang-format`, which is phase 23's.
+- `mistakes-record` (Dec 18 2026): `docs/MISTAKES.md` and `docs/MISTAKES_FIXED.md`, with Caracal's rules as the user last narrowed them (only what got past its step counts, after a row came with almost every change there).
+  - **Started from evidence only:** the build log, the commits and Claude's notes; 11 rows that can still happen, 1 that the hooks of `claude-hooks` stop. Planted bugs missed at first and shell slips caught in their step are left out.
+  - **At 3 already:** the easier design recommended. The user's answer, the pick table, was given on Nov 25 and lived only in a memory note; it is in `plan-change` now.
