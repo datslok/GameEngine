@@ -81,3 +81,10 @@
 - `mistakes-record` (Dec 18 2026): `docs/MISTAKES.md` and `docs/MISTAKES_FIXED.md`, with Caracal's rules as the user last narrowed them (only what got past its step counts, after a row came with almost every change there).
   - **Started from evidence only:** the build log, the commits and Claude's notes; 11 rows that can still happen, 1 that the hooks of `claude-hooks` stop. Planted bugs missed at first and shell slips caught in their step are left out.
   - **At 3 already:** the easier design recommended. The user's answer, the pick table, was given on Nov 25 and lived only in a memory note; it is in `plan-change` now.
+- `docs-check-python` (Dec 18 2026): the docs check moved from a C++ test to `tools/docs_check.py`, run by git before every commit, and `tools/personal_check.py` beside it, both from Caracal's.
+  - **Why:** the C++ check needed the whole test program built, so a docs change waited for the suite; the Python one takes 0.7 s.
+  - **Nothing lost:** dates in steps, plain bullets, "Never includes", known exceptions, the guide and shader coverage were ours and not in Caracal's, so they were ported; on the same repo both reports gave the same 16 warnings.
+  - **New:** skills have their 4 KB budget, tools need a `Covers:` line (7 had none), `.mesh` shaders count as code, a mistake's fix must be named by its row, and carriage returns no longer count towards a budget.
+  - **Not tests:** requiring a doc for each file in `tests/` gave 250 finds and no use; a test belongs to the code it tests.
+  - **The personal check** skips `external/`: the libraries' licences name their authors. No personal details were in the repo's own files.
+  - **Planted bugs caught: 26 of 26,** one missed at first: a pair of docs sharing two runs, which no test held.

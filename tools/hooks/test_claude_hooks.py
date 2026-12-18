@@ -112,6 +112,8 @@ class LineEndings(unittest.TestCase):
         for path in ["README.md", "ROADMAP.md", "assets/models/a.obj", "docs/a.md"]:
             self.assertFalse(claude_hooks.wants_crlf(self.ROOT / path, self.ROOT), path)
         self.assertFalse(claude_hooks.wants_crlf(Path("C:/elsewhere/src/a.cpp"), self.ROOT))
+        # sh reads a carriage return as part of the command, so git's hooks stay LF.
+        self.assertFalse(claude_hooks.wants_crlf(self.ROOT / "tools/githooks/pre-commit", self.ROOT))
 
     # Bare LF becomes CRLF; existing CRLF is left alone; binary files are not touched.
     def test_conversion(self):

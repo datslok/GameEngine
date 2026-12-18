@@ -48,6 +48,9 @@ GIT_MERGE = re.compile(r"\bgit\s+(-C\s+\S+\s+)?merge\b([^;&|\n]*)")
 # Folders whose files are CRLF (CLAUDE.md rule 10); root files such as README.md keep their own endings.
 CRLF_FOLDERS = ["src", "tests", "assets/shaders", "tools"]
 
+# Git's own hooks inside them stay LF: sh reads a carriage return as part of the command.
+LF_FOLDER = "tools/githooks/"
+
 # A doc's facts a script can see (CLAUDE.md, "Compact, never lose meaning"): backticked names, links, and numbers that
 # say something (a decimal, two digits or more, or a unit), each with its unit. Bare one-digit numbers are left out:
 # they are in every doc, so one vanishing says nothing.
@@ -177,7 +180,7 @@ def wants_crlf(path, root):
         relative = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
     except ValueError:
         return False
-    return any(relative.startswith(folder + "/") for folder in CRLF_FOLDERS)
+    return not relative.startswith(LF_FOLDER) and any(relative.startswith(folder + "/") for folder in CRLF_FOLDERS)
 
 
 # The bytes with every bare LF made CRLF, or None when nothing changes or the file is binary.

@@ -88,9 +88,9 @@ Noise has a similar story. The noise that turns soft shadow samples keeps only t
 
 What the GPU tier leaves alone is **texture filtering** (bloom's blur, soft shadow sampling, the BRDF table lookup): how hardware blends neighbouring texels is not something a table of numbers checks cleanly, so the golden images keep covering it.
 
-## The docs test
+## The docs check
 
-The documentation is tested too. `tests/docs_test.cpp` runs with the routine suite and fails when:
+The documentation is tested too. `tools/docs_check.py` runs before every commit, needing no build, and refuses the commit when:
 
 - a source includes a folder above its own layer (the table in `docs/LAYOUT.md`);
 - an instruction file, the README, a reference file or a guide chapter outgrows its size budget;
@@ -100,7 +100,7 @@ The documentation is tested too. `tests/docs_test.cpp` runs with the routine sui
 
 The last check uses **shingling** (Broder 1997, how search engines spot copied pages): every run of twelve words is hashed, and a run already seen in another doc is a repeat. Each fact then has one home, and the others link to it.
 
-`tests.exe --docs-report` finds what a test cannot judge, and only prints it: dates and timings outside the build log and roadmap (a measurement belongs to its history, while a setting's value is fine where it is), and backticked code names the code no longer has. The end-of-phase docs review reads it.
+`python -I tools/docs_check.py --report` finds what a test cannot judge, and only prints it: dates and timings outside the build log and roadmap (a measurement belongs to its history, while a setting's value is fine where it is), and backticked code names the code no longer has. The end-of-phase docs review reads it.
 
 ## The software renderer
 

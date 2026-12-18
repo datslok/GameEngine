@@ -2,7 +2,7 @@
 
 Folders under `src/`, lowest layer first. A folder includes only from folders in lower layers, and never from those it lists under "Never includes". Includes are written from the `src` root with the folder, never `../`: `#include "math/vec3.h"`, `#include "cgltf/cgltf.h"` (include roots `-Isrc -Iexternal`).
 
-`tests/docs_test.cpp` reads the table and the exceptions below and checks every include in `src/` against them: keep their format.
+`tools/docs_check.py` reads the table and the exceptions below and checks every include in `src/` against them: keep their format.
 
 | Layer | Folder | Holds | Never includes |
 |---|---|---|---|

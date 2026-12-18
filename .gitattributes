@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Git's hooks run in sh, which reads a carriage return as part of the command.
+tools/githooks/* text eol=lf

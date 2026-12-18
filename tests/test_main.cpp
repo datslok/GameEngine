@@ -134,8 +134,6 @@ void testBeaconSplat();
 void testEyeAdaptation();
 void testGameRegistry();
 void testCommandRegistry();
-void testDocs();
-void printDocsReport();
 void testEngineCommands();
 void testCommandSocket();
 void testPlayerControls();
@@ -556,7 +554,6 @@ const RoutineTest routineTests[] = {
     {"testComputeDispatch", testComputeDispatch},
     {"testClusters", testClusters},
     {"testTestProgress", testTestProgress},
-    {"testDocs", testDocs},
 };
 
 namespace {
@@ -608,11 +605,6 @@ int main(int argumentCount, char** arguments) {
     if (argumentCount > 1 && std::string_view{arguments[1]} == "--parked") {
         runParkedTests();
         std::cout << "All parked tests passed!\n";
-        return 0;
-    }
-
-    if (argumentCount > 1 && std::string_view{arguments[1]} == "--docs-report") {
-        printDocsReport();
         return 0;
     }
 
