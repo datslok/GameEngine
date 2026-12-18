@@ -12,6 +12,7 @@ python -I tools/run.py --name "Build" -- make release
 The starter prints what the command prints, keeps it in `build/runs/<name>-<process>.log`, and exits with its code.
 
 - **Below normal priority,** which the command's processes inherit, so a call or a game keeps the CPU. `--normal-priority` for a command that measures time (the yardsticks).
+- **A hook** refuses Claude's builds, tests and background commands without it (`build.md`, "Claude Code hooks").
 - **The suite** (`tools/visible_tests.ps1`) is two jobs, the build and the tests.
 
 ## Telling progress

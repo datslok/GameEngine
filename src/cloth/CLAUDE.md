@@ -10,6 +10,8 @@ Phase 7, parked (`ROADMAP.md`). Before changing a solver, the low-frequency laye
 
 ## Measuring (only when the user asks)
 
+Through `python -I tools/run.py --name "..." --normal-priority -- <command>`: low priority would change the times.
+
 | Command | Use |
 |---|---|
 | `make test-slow` | After changing the solver: vertex block descent and its levels (about 31 s) |

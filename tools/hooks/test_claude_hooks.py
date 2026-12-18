@@ -57,6 +57,64 @@ class CostlyRuns(unittest.TestCase):
             self.assertIsNone(claude_hooks.costly_run(command), command)
 
 
+# Slow commands run through tools/run.py, so the user sees them in the progress window and they run at low priority.
+class OutsideTheWindow(unittest.TestCase):
+    STARTER = "python -I tools/run.py --name Job -- "
+
+    # Builds and tests, however they are called, and whatever stands before them.
+    SLOW = ["make", "make release 2>&1", "make -j16 BUILD=release tests", "cd src && make", "make -n; make", "nice -n 10 make",
+            '$env:PATH = "C:\\msys64\\ucrt64\\bin;" + $env:PATH; make release', "cmake --build --preset debug --target game",
+            "ninja -C build/cmake -v", "g++ -std=c++23 a.cpp", "build/tests.exe --only testVec3", '& "build/release/tests.exe"',
+            "build/gputests.exe", "python -I -B tools/python_tests.py", "python -I tools/hooks/test_claude_hooks.py",
+            "python tools\\test_run.py", "make test-release", "$log = make release", "mingw32-make", "make test-scene"]
+
+    def test_slow_commands_are_refused(self):
+        for command in [*self.SLOW, 'bash -c "make release"', 'powershell -NoProfile -Command "make; echo done"']:
+            self.assertIsNotNone(claude_hooks.outside_the_window(command, False), command)
+
+    # The same through the starter, its path quoted or not, also inside a shell it starts.
+    def test_through_the_starter_they_pass(self):
+        for command in [self.STARTER + "make release", self.STARTER + "build/tests.exe --only testVec3",
+                        'python -I "tools/run.py" --name "Build it" -- make release 2>&1 | tail -5',
+                        'python -I "E:/Code/GameEngine/tools/run.py" -- make', self.STARTER + 'bash -c "make && build/tests.exe"',
+                        "timeout 600 " + self.STARTER + "ninja -C build/cmake", "powershell -File tools/visible_tests.ps1"]:
+            for background in [False, True]:
+                self.assertIsNone(claude_hooks.outside_the_window(command, background), command)
+
+    # The starter covers its own command, not the next one on the line.
+    def test_the_command_after_the_starters_is_refused(self):
+        self.assertIsNotNone(claude_hooks.outside_the_window(self.STARTER + "make && build/tests.exe", False))
+
+    # Asking a build tool something builds nothing; naming one runs nothing; another repo has no starter of ours.
+    def test_quick_commands_pass(self):
+        for command in ["make -n release", "make -pn", "make --version", "make --dry-run", "ninja -n -C build/cmake", "ninja --version",
+                        "ninja -C build/cmake -t deps", "cmake --preset mewton", "cmake --version", "g++ --version",
+                        "g++ -print-prog-name=as", 'git commit -m "make release"', "grep -n make CLAUDE.md", "which make",
+                        "Get-Process game,tests,make,ninja", "build/release/game.exe --port 47620 --send quit",
+                        "cat tools/python_tests.py", "python -I tools/docs_check.py", "cd E:/Code/Caracal && ninja -C build/debug"]:
+            self.assertIsNone(claude_hooks.outside_the_window(command, False), command)
+
+    # Sent to the background, anything but the game goes through the starter: the user can't see it otherwise.
+    def test_background_commands_are_refused(self):
+        for command in ["python -I measure.py", "powershell -File measure.ps1", "git status; python -I measure.py"]:
+            self.assertIsNone(claude_hooks.outside_the_window(command, False), command)
+            self.assertIn("--normal-priority", claude_hooks.outside_the_window(command, True), command)  # it may measure time
+        for command in [self.STARTER + "python -I measure.py", "build/release/game.exe --hidden --port 47620"]:
+            self.assertIsNone(claude_hooks.outside_the_window(command, True), command)
+
+    # make run starts the game at the build's priority: refused through the starter too, which lowers it.
+    def test_make_run_is_refused(self):
+        for command in ["make run", "make run-release GAME=forest", self.STARTER + "make run"]:
+            self.assertIn("game.exe", claude_hooks.outside_the_window(command, False) or "passed", command)
+
+    # The refusal gives the command to run instead, its quotes kept and redirections left out.
+    def test_the_refusal_gives_the_command(self):
+        self.assertIn("python -I tools/run.py --name \"...\" -- make -j16 release\n",
+                      claude_hooks.outside_the_window("cd src; make -j16 release 2>&1 | tail", False) + "\n")
+        self.assertIn('-- g++ "a b.cpp" -o x\n', claude_hooks.outside_the_window('g++ "a b.cpp" -o x > log.txt', False) + "\n")
+        self.assertIn("--normal-priority -- make yardstick-quick", claude_hooks.outside_the_window("make yardstick-quick", False))
+
+
 class ForbiddenFlags(unittest.TestCase):
     # -DNDEBUG removes the asserts the tests rely on; -ffast-math breaks NaN checks and changes results.
     def test_flags_in_builds_are_blocked(self):
@@ -344,8 +402,17 @@ class EndToEnd(unittest.TestCase):
         blocked = run_hook("commands", {"tool_name": "PowerShell", "tool_input": {"command": "make CXXFLAGS=-ffast-math"}})
         self.assertEqual(blocked.returncode, 2)
         self.assertIn("fast-math", blocked.stderr)
-        allowed = run_hook("commands", {"tool_name": "Bash", "tool_input": {"command": "make release"}})
+        allowed = run_hook("commands", {"tool_name": "Bash", "tool_input": {"command": "git status"}})
         self.assertEqual((allowed.returncode, allowed.stdout), (0, ""))
+
+    # A slow command outside the window is refused with the command to run instead, and so is an unseen background one.
+    def test_commands_hook_keeps_to_the_window(self):
+        for tool_input, code in [({"command": "make release"}, 2), ({"command": "python -I tools/run.py -- make release"}, 0),
+                                 ({"command": "python -I measure.py", "run_in_background": True}, 2),
+                                 ({"command": "python -I measure.py", "run_in_background": False}, 0)]:
+            result = run_hook("commands", {"tool_name": "Bash", "tool_input": tool_input})
+            self.assertEqual(result.returncode, code, tool_input)
+            self.assertEqual("tools/run.py" in result.stderr, code == 2, tool_input)
 
     # An Edit's and a Write's text are both read, in the one check every edit runs.
     def test_edits_hook_reads_build_files(self):
@@ -366,7 +433,7 @@ class EndToEnd(unittest.TestCase):
 
     # A costly run asks the user through the permission JSON.
     def test_commands_hook_asks(self):
-        asked = run_hook("commands", {"tool_name": "Bash", "tool_input": {"command": "make golden"}})
+        asked = run_hook("commands", {"tool_name": "Bash", "tool_input": {"command": "python -I tools/run.py -- make golden"}})
         self.assertEqual(asked.returncode, 0)
         decision = json.loads(asked.stdout)["hookSpecificOutput"]
         self.assertEqual((decision["hookEventName"], decision["permissionDecision"]), ("PreToolUse", "ask"))

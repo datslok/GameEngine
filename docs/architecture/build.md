@@ -72,7 +72,7 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 
 | Check | When | Does |
 |---|---|---|
-| `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG`, `-ffast-math` or `-Ofast` (below); blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
+| `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG`, `-ffast-math` or `-Ofast` (below); blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; blocks builds, tests and background commands outside the progress window (below); saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
 | `edits` | Before an Edit or Write | Blocks code while no test has changed since the branch's last code commit (below; `commands` checks again before a commit), and the forbidden flags in a build file (below) |
 | `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
 | `games` | When Claude ends a turn | Keeps the turn going while a game copy with `--port 47620` (Claude's, never the user's) runs |
@@ -89,6 +89,11 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 - **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: CMake, Ninja, make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
   - **In a build file** (`forbidden_flags_in_build_file`): refused outside comments in the makefile, `CMakeLists.txt`, `.cmake` files and `CMakePresets.json` or `CMakeUserPresets.json`, also CMake's bare `NDEBUG`, which defines the macro without `-D`.
   - **Not seen:** a build in a script file, even one the same line writes; the flags CMake adds itself when a build file sets none.
+- **The progress window** (`outside_the_window`): a builder, `tests.exe`, `gputests.exe` and the Python tests' files run through `tools/run.py`, whose window shows them and which lowers their priority. The refusal gives the command to run instead.
+  - **In the background** (the tool's `run_in_background`) every line needs the starter, the suite's script or `game.exe` in it.
+  - **`make run`** is refused also through the starter: the game would get the build's low priority.
+  - **Let through:** asking a build tool something (`make -n`, `ninja -t`, `g++ --version`), `cmake` without `--build`, and other repos.
+  - **Not seen:** a build inside a script file; a background line's other commands, once one is in the window; a lone `&`.
 - **Work thrown away** (`save_before_discarding`): `git checkout` of files, `restore`, `reset --hard` or `--merge`, `clean`, `stash` and a forced switch, run alone, first have every uncommitted and new file saved as a commit on no branch, `refs/discarded/<time>`.
   - **Back:** `python -I tools/hooks/claude_hooks.py bring-back refs/discarded/<time> [file ...]`, byte for byte (no line-ending conversion); what the files hold then is saved first. The saves: `git for-each-ref refs/discarded/`.
   - **Refused:** in a chain, since the save comes before the line starts and would miss what the line wrote; `clean -x`, since ignored files are in no save; and when the save fails.

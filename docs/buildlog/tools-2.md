@@ -137,3 +137,7 @@
   - **The slow and parked tests** are lists like the routine ones, so they have a bar too.
   - **The window waits 3 s:** one changed file takes about that, and a window at each would be in the way.
   - **Planted bugs caught: 21 of 21,** one not at first: under the starter, the test passed by the outer starter's variables. Running them found that `build/tests.exe`, a relative path with forward slashes, could not be started.
+- `starter-hook` (Dec 18 2026): builds, tests and background commands refused outside the progress window; how it works: `docs/architecture/build.md`.
+  - **Replayed on 3,803 logged commands:** 571 refused, all of them builds, tests or unseen background commands but `make clean`, which needn't pass: it works through the starter.
+  - **Priority comes with the starter,** where Caracal's check looks for `nice` in front of each command. Background scripts that measure times were among the logged ones, so the refusal names `--normal-priority`.
+  - **Planted bugs caught: 27 of 27,** one missed at first (a target holding a query's letters, `test-scene`) and one caught only by a crash.

@@ -7,6 +7,8 @@ description: Use only when the user asks to run the golden image tests or the GP
 
 Never run these on your own: they take long and the user checks the pictures by hand.
 
+Run each through `python -I tools/run.py --name "..." -- <command>`.
+
 | Command | Does |
 |---|---|
 | `make test-slow-release` | First: includes `testGoldenViewScenes` (each view's scene holds still and repeats); a failure there makes the comparison meaningless |
