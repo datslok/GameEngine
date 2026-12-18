@@ -114,3 +114,9 @@
   - **Unlike Caracal:** the heading counts only where it opens a line, so a reply about the rule isn't held; "mistake at 3" questions are held too, as they offer options.
   - **The reply from the event, not the log,** which Claude Code's docs say may lag (code.claude.com/docs/en/hooks). Reading our largest log, 26 MB, took 0.06 s.
   - **Planted bugs caught: 17 of 17,** three not at first: the test crashed on them instead of failing.
+- `forbidden-flags` (Dec 18 2026): a forbidden flag refused where a program that builds gets it, no longer wherever the text also names a build; how it works: `docs/architecture/build.md`.
+  - **Measured on 58,584 logged shell commands:** the old check refused 9, 8 of them only naming a flag; the new one refuses the ninth alone.
+  - **Two holes closed:** `-Ofast`, which turns `-ffast-math` on, and `-D NDEBUG` with a space.
+  - **Beyond Caracal's form:** builds inside `bash -c` and `powershell -Command`, which the old search of the raw text caught.
+  - **Given up:** a line that writes a script building with a flag was refused by chance, and passes now.
+  - **Planted bugs caught: 20 of 20.**

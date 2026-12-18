@@ -75,11 +75,18 @@ SAVES = "refs/discarded/"
 SAVES_KEPT_DAYS = 14
 SAVE_TIME = "%Y%m%d-%H%M%S"
 
-# Flags that break the tests: -DNDEBUG removes the asserts, -ffast-math changes floating-point results.
-FORBIDDEN_FLAG = re.compile(r"-DNDEBUG\b|-ffast-math\b")
+# Flags that break the tests: -DNDEBUG removes the asserts, -ffast-math changes floating-point results, and -Ofast
+# turns -ffast-math on.
+FORBIDDEN_FLAG = re.compile(r"-D\s*NDEBUG\b|-ffast-math\b|-Ofast\b")
 
-# A command that builds: only then is a forbidden flag a problem (a search for the flag's name is fine).
-BUILDS = re.compile(r"(?<![\w-])(make|g\+\+|gcc|clang\+\+|clang|c\+\+)(?![\w-])|CXXFLAGS|CFLAGS")
+# What builds: these programs, and a command setting a flags variable for one after it. Only there is a forbidden flag
+# a problem; naming one (a search, a commit message) is fine.
+BUILDERS = {"make", "mingw32-make", "g++", "gcc", "c++", "cc", "clang++", "clang"}
+SETS_FLAGS = re.compile(r"(export\s+|\$env:)?\w*FLAGS\s*\+?=")
+
+# Shells, and their options whose next words are commands to run.
+SHELLS = {"bash", "sh", "powershell", "pwsh"}
+SHELL_COMMAND_OPTIONS = {"-c", "-lc", "-command"}
 
 # Folders whose files are CRLF (CLAUDE.md rule 10); root files such as README.md keep their own endings.
 CRLF_FOLDERS = ["src", "tests", "assets/shaders", "tools"]
@@ -125,9 +132,9 @@ DECISION_HEADING = re.compile(r"^[ \t>#*_]*Decision needed:", re.MULTILINE)
 TYPED_PLAN_CHANGE = "<command-name>/plan-change</command-name>"
 
 
-# One program a command line runs. words: its words, each quoted text one word without its quotes; text: as typed;
-# after_success: joined to the command before by &&, so it runs only if that one worked; outside: a cd before it, joined
-# by &&, left the repo.
+# One program a command line runs, or a flags variable set on its own (no program, no words). words: its words, each
+# quoted text one word without its quotes; text: as typed; after_success: joined to the command before by &&, so it runs
+# only if that one worked; outside: a cd before it, joined by &&, left the repo.
 @dataclass
 class Command:
     program: str
@@ -186,10 +193,11 @@ def commands_run(line):
             # A line break right after && still joins.
             joined = pieces[index - 1] == "&&" or (joined and pieces[index - 1] == "\n" and not pieces[index - 2].strip())
         words = [put_back(word, quotes=False) for word in strip_before_program(pieces[index].split())]
-        if not words:
+        text = put_back(pieces[index], quotes=True).strip()
+        if not words and not SETS_FLAGS.match(text):
             continue
         outside = outside and joined
-        command = Command(program_name(words[0]), words, put_back(pieces[index], quotes=True).strip(), joined, outside)
+        command = Command(program_name(words[0]) if words else "", words, text, joined, outside)
         commands.append(command)
         if command.program in CHANGES_FOLDER and len(words) > 1:
             outside = not in_repo(words[-1])
@@ -310,12 +318,27 @@ def sed_in_place(line):
     return None
 
 
-# Why a command must not run, or None: a build with a flag that breaks the tests.
-def forbidden_flags(command):
-    flag = FORBIDDEN_FLAG.search(command)
-    if flag is None or BUILDS.search(command) is None:
+# The line a shell is given to run as text (bash -c "..."), or None when the command is no such shell.
+def line_in_shell(command):
+    if command.program not in SHELLS:
         return None
-    return f"{flag.group(0)} is never used here (CLAUDE.md rule 3): the tests rely on assert and exact floating point."
+    for index, word in enumerate(command.words):
+        if word.lower() in SHELL_COMMAND_OPTIONS:
+            return " ".join(command.words[index + 1:])
+    return None
+
+
+# Why a line must not run, or None: a build with a flag that breaks the tests, also one inside another shell.
+def forbidden_flags(line):
+    for command in commands_run(line):
+        flag = FORBIDDEN_FLAG.search(command.text)
+        if flag is not None and (command.program in BUILDERS or SETS_FLAGS.match(command.text)):
+            return f"{flag.group(0)} is never used here (CLAUDE.md rule 3): the tests rely on assert and exact floating point."
+        inner = line_in_shell(command)
+        problem = forbidden_flags(inner) if inner else None
+        if problem is not None:
+            return problem
+    return None
 
 
 # Why Makefile text must not be written, or None: a forbidden flag outside a comment.

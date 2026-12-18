@@ -475,7 +475,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] Work thrown away: saved first, refused in a chain (`refused-commands`)
   - [x] Refused: a code commit without its roadmap line; an exception gives its reason (`roadmap-line-hook`)
   - [x] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at the start (`decision-hooks`)
-  - [ ] Forbidden flags refused only in a command that builds, not in text naming one beside "makefile"
+  - [x] Forbidden flags refused only in a command that builds, not in text naming one (`forbidden-flags`)
 - [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes
 - [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
   - [ ] Planted bugs run side by side, each in its own copy of the code, never the real file
