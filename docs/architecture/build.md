@@ -60,8 +60,7 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 | Check | When | Does |
 |---|---|---|
 | `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG`, `-ffast-math` or `-Ofast` (below); blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
-| `tests-first` | Before an Edit or Write of code, and (in `commands`) before a commit | Blocks code while no test has changed since the branch's last code commit (below) |
-| `makefile` | Before an Edit or Write of the Makefile | Blocks the same flags outside comments |
+| `edits` | Before an Edit or Write | Blocks code while no test has changed since the branch's last code commit (below; `commands` checks again before a commit), and the forbidden flags in a build file (below) |
 | `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
 | `games` | When Claude ends a turn | Keeps the turn going while a game copy with `--port 47620` (Claude's, never the user's) runs |
 | `decisions` | When Claude ends a turn | Keeps the turn going once when the reply asks a "Decision needed:" question and the `plan-change` skill was never loaded this session (below) |
@@ -74,8 +73,9 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
   - The hook runs before the line, so a branch made or left in it (`git checkout -b x && git commit`) is followed: surely through `&&`; after any other break the switch may have failed, so both branches are possible.
   - Commands on another repo (`git -C`, or after `cd <folder> &&`) pass.
   - **Not seen:** what a script file, `bash -c "..."` (but for forbidden flags) or a quoted `$(...)` runs.
-- **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
-  - **Not seen:** a build in a script file, even one the same line writes.
+- **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: CMake, Ninja, make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
+  - **In a build file** (`forbidden_flags_in_build_file`): refused outside comments in the makefile, `CMakeLists.txt`, `.cmake` files and `CMakePresets.json` or `CMakeUserPresets.json`, also CMake's bare `NDEBUG`, which defines the macro without `-D`.
+  - **Not seen:** a build in a script file, even one the same line writes; the flags CMake adds itself when a build file sets none.
 - **Work thrown away** (`save_before_discarding`): `git checkout` of files, `restore`, `reset --hard` or `--merge`, `clean`, `stash` and a forced switch, run alone, first have every uncommitted and new file saved as a commit on no branch, `refs/discarded/<time>`.
   - **Back:** `python -I tools/hooks/claude_hooks.py bring-back refs/discarded/<time> [file ...]`, byte for byte (no line-ending conversion); what the files hold then is saved first. The saves: `git for-each-ref refs/discarded/`.
   - **Refused:** in a chain, since the save comes before the line starts and would miss what the line wrote; `clean -x`, since ignored files are in no save; and when the save fails.

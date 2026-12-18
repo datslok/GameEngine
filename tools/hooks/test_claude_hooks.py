@@ -52,7 +52,8 @@ class CostlyRuns(unittest.TestCase):
     def test_routine_commands_pass(self):
         for command in ["make", "make release", "make test-release", "make run-release GAME=forest",
                         "powershell -File tools/visible_tests.ps1", "build/release/tests.exe",
-                        "git log --grep golden", "grep -n gputest Makefile"]:
+                        "git log --grep golden", "grep -n gputest Makefile", "cmake --build build/cmake --config Debug",
+                        "cmake --build build/cmake --target gputests"]:  # builds the GPU tests, runs nothing
             self.assertIsNone(claude_hooks.costly_run(command), command)
 
 
@@ -61,7 +62,9 @@ class ForbiddenFlags(unittest.TestCase):
     def test_flags_in_builds_are_blocked(self):
         for command in ['make CXXFLAGS="-O2 -DNDEBUG"', "g++ -ffast-math -c a.cpp", "make EXTRA_FLAGS=-ffast-math",
                         "clang++ -DNDEBUG x.cpp", "g++ -D NDEBUG a.cpp", "g++ -Ofast a.cpp", "cd x && gcc -Ofast a.c",
-                        "python -I tools/run.py --name Build -- make X=-Ofast"]:
+                        "python -I tools/run.py --name Build -- make X=-Ofast",
+                        'cmake -S . -B build/cmake -DCMAKE_CXX_FLAGS="-O2 -DNDEBUG"',
+                        "cmake -DCMAKE_C_FLAGS_RELEASE=-Ofast build/cmake", "ninja -C build/cmake X=-ffast-math"]:
             self.assertIsNotNone(claude_hooks.forbidden_flags(command), command)
 
     # A flags variable reaches the build after it, however the shell sets it.
@@ -84,17 +87,33 @@ class ForbiddenFlags(unittest.TestCase):
         for command in ['grep -n -E "NDEBUG|fast-math" Makefile', "make release", 'git log --grep "-ffast-math"',
                         'git commit -m "makefile: never -DNDEBUG in make"', 'echo "g++ -ffast-math is blocked"',
                         "grep -n -e -DNDEBUG makefile", "cat > notes.md <<'END'\nmake X=-DNDEBUG\nEND",
+                        "cmake --build build/cmake --config Release", "cmake -DNDEBUGGER=1 .",
                         "make # never -DNDEBUG", 'make && git commit -m "no -ffast-math"',
                         'echo "CXXFLAGS=-DNDEBUG"', "g++ -DNDEBUGGER -Ofaster a.cpp"]:
             self.assertIsNone(claude_hooks.forbidden_flags(command), command)
 
-    # Makefile edits: the flags in a recipe are blocked, in a comment they are not.
-    def test_makefile_text(self):
-        self.assertIsNotNone(claude_hooks.forbidden_flags_in_makefile("E:/r/Makefile", "CXXFLAGS += -ffast-math\n"))
-        self.assertIsNotNone(claude_hooks.forbidden_flags_in_makefile("E:/r/makefile", "CXXFLAGS += -Ofast\n"))
-        self.assertIsNone(claude_hooks.forbidden_flags_in_makefile(
-            "E:/r/Makefile", "# Never -DNDEBUG or -ffast-math (they break the tests).\n"))
-        self.assertIsNone(claude_hooks.forbidden_flags_in_makefile("E:/r/src/a.cpp", "// -ffast-math\n"))
+    # Build files: the flags are blocked where they reach a build, in a comment they are not.
+    def test_build_file_text(self):
+        for path, text in [("E:/r/Makefile", "CXXFLAGS += -ffast-math\n"), ("E:/r/makefile", "CXXFLAGS += -Ofast\n"),
+                           ("E:/r/CMakeLists.txt", 'set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")\n'),
+                           ("E:/r/cmakelists.txt", "add_compile_options(-Ofast)\n"),
+                           ("E:/r/tools/flags.cmake", "add_compile_options(-ffast-math) # faster\n"),
+                           ("E:/r/CMakePresets.json", '{ "CMAKE_C_FLAGS_RELEASE": "-O2 -DNDEBUG" }\n'),
+                           ("E:/r/CMakeUserPresets.json", '{ "name": "#1", "CMAKE_CXX_FLAGS": "-Ofast" }\n')]:
+            self.assertIsNotNone(claude_hooks.forbidden_flags_in_build_file(path, text), (path, text))
+        for path, text in [("E:/r/Makefile", "# Never -DNDEBUG or -ffast-math (they break the tests).\n"),
+                           ("E:/r/CMakeLists.txt", "# CMake's own flags hold -DNDEBUG, so ours replace them.\n"),
+                           ("E:/r/CMakeLists.txt", 'set(CMAKE_CXX_FLAGS_RELEASE "-O2 -g")\n'),
+                           ("E:/r/src/a.cpp", "// -ffast-math\n"), ("E:/r/docs/CMakeLists.txt.md", "-DNDEBUG\n")]:
+            self.assertIsNone(claude_hooks.forbidden_flags_in_build_file(path, text), (path, text))
+
+    # CMake defines a macro by its bare name, without -D; undefining it, or a longer name, is fine.
+    def test_cmake_definitions(self):
+        for path, text in [("E:/r/CMakeLists.txt", "target_compile_definitions(engine PRIVATE NDEBUG)\n"),
+                           ("E:/r/x.cmake", "add_compile_definitions(NDEBUG=1)\n")]:
+            self.assertIsNotNone(claude_hooks.forbidden_flags_in_build_file(path, text), text)
+        for text in ["add_compile_options(-UNDEBUG)\n", "add_compile_definitions(NDEBUGGER)\n", "# NDEBUG\n"]:
+            self.assertIsNone(claude_hooks.forbidden_flags_in_build_file("E:/r/CMakeLists.txt", text), text)
 
 
 # A command line as the programs it runs, their words without quotes.
@@ -328,6 +347,16 @@ class EndToEnd(unittest.TestCase):
         allowed = run_hook("commands", {"tool_name": "Bash", "tool_input": {"command": "make release"}})
         self.assertEqual((allowed.returncode, allowed.stdout), (0, ""))
 
+    # An Edit's and a Write's text are both read, in the one check every edit runs.
+    def test_edits_hook_reads_build_files(self):
+        path = str(claude_hooks.REPO_ROOT / "CMakeLists.txt")
+        for tool, field in [("Edit", "new_string"), ("Write", "content")]:
+            blocked = run_hook("edits", {"tool_name": tool, "tool_input": {"file_path": path, field: "-DNDEBUG"}})
+            self.assertEqual(blocked.returncode, 2, tool)
+            self.assertIn("CMakeLists.txt", blocked.stderr)
+            allowed = run_hook("edits", {"tool_name": tool, "tool_input": {"file_path": path, field: "-O2 -g"}})
+            self.assertEqual((allowed.returncode, allowed.stderr), (0, ""), tool)
+
     # PowerShell pipes put a byte-order mark before the JSON; a hook that crashes would let the call through.
     def test_byte_order_mark_is_read(self):
         event = json.dumps({"tool_name": "Bash", "tool_input": {"command": "g++ -ffast-math a.cpp"}})
@@ -526,7 +555,7 @@ class OwnRepo(unittest.TestCase):
                               cwd=self.root / "src")
 
     def assertEdit(self, path, refused):
-        result = self.run_copy("tests-first", {"file_path": str(self.root / path)})
+        result = self.run_copy("edits", {"file_path": str(self.root / path)})
         self.assertEqual(result.returncode, 2 if refused else 0, result.stderr)
         return result.stderr
 
@@ -548,7 +577,7 @@ class TestsFirst(OwnRepo):
 
     def test_files_outside_the_repo_are_let_through(self):
         with tempfile.TemporaryDirectory() as other:
-            result = self.run_copy("tests-first", {"file_path": str(Path(other) / "src" / "a.cpp")})
+            result = self.run_copy("edits", {"file_path": str(Path(other) / "src" / "a.cpp")})
             self.assertEqual(result.returncode, 0, result.stderr)
 
     # A test changed, new or already committed opens the code; one deleted does not.

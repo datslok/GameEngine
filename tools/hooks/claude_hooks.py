@@ -7,8 +7,8 @@ Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSO
                 merging or pushing with files uncommitted, costly runs; saves uncommitted work before a command
                 throws it away; before a commit, code without a changed test or without ROADMAP.md, and a reminder
                 naming facts (names, numbers, links) gone from every doc
-  tests-first   PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit
-  makefile      PreToolUse, Edit and Write: forbidden flags written into the Makefile
+  edits         PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit;
+                forbidden flags written into a build file
   line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
   games         Stop: Claude's own game copies (--port 47620) still running
   decisions     Stop: a question for the user asked with the plan-change skill never loaded this session
@@ -81,8 +81,13 @@ FORBIDDEN_FLAG = re.compile(r"-D\s*NDEBUG\b|-ffast-math\b|-Ofast\b")
 
 # What builds: these programs, and a command setting a flags variable for one after it. Only there is a forbidden flag
 # a problem; naming one (a search, a commit message) is fine.
-BUILDERS = {"make", "mingw32-make", "g++", "gcc", "c++", "cc", "clang++", "clang"}
+BUILDERS = {"cmake", "ninja", "make", "mingw32-make", "g++", "gcc", "c++", "cc", "clang++", "clang"}
 SETS_FLAGS = re.compile(r"(export\s+|\$env:)?\w*FLAGS\s*\+?=")
+
+# Files that say how to build: the makefile, and CMake's lists, modules and presets. CMake defines a macro by its bare
+# name (target_compile_definitions(engine PRIVATE NDEBUG)); the presets are JSON, which has no comments.
+BUILD_FILE = re.compile(r"makefile|cmakelists\.txt|cmake(user)?presets\.json|.+\.cmake", re.IGNORECASE)
+BARE_NDEBUG = re.compile(r"\bNDEBUG\b")
 
 # Shells, and their options whose next words are commands to run.
 SHELLS = {"bash", "sh", "powershell", "pwsh"}
@@ -341,14 +346,16 @@ def forbidden_flags(line):
     return None
 
 
-# Why Makefile text must not be written, or None: a forbidden flag outside a comment.
-def forbidden_flags_in_makefile(path, text):
-    if Path(path).name.lower() != "makefile":
+# Why a build file's text must not be written, or None: a forbidden flag outside a comment.
+def forbidden_flags_in_build_file(path, text):
+    name = Path(path).name
+    if not BUILD_FILE.fullmatch(name):
         return None
     for line in text.splitlines():
-        flag = FORBIDDEN_FLAG.search(line.split("#", 1)[0])
+        code = line if name.lower().endswith(".json") else line.split("#", 1)[0]
+        flag = FORBIDDEN_FLAG.search(code) or BARE_NDEBUG.search(code)
         if flag is not None:
-            return f"{flag.group(0)} in the Makefile is never allowed (CLAUDE.md rule 3)."
+            return f"{flag.group(0)} in {name} is never allowed (CLAUDE.md rule 3)."
     return None
 
 
@@ -800,19 +807,16 @@ def check_commands(event):
                               "hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": reminder}}))
 
 
-# The makefile check: the text an Edit or Write would put in the Makefile.
-def check_makefile(event):
+# The check of an Edit or Write: the text it would put in a build file, and tests first for the file it would change,
+# when that is the repo's code.
+def check_edit(event):
     tool_input = event.get("tool_input", {})
     text = tool_input.get("new_string") or tool_input.get("content") or ""
-    problem = forbidden_flags_in_makefile(tool_input.get("file_path", ""), text)
+    problem = forbidden_flags_in_build_file(tool_input.get("file_path", ""), text)
     if problem is not None:
         block(problem)
-
-
-# The tests-first check of an edit: the file it would change, when that is the repo's code.
-def check_edit(event):
     try:
-        path = Path(event.get("tool_input", {}).get("file_path", "")).resolve().relative_to(REPO_ROOT).as_posix()
+        path = Path(tool_input.get("file_path", "")).resolve().relative_to(REPO_ROOT).as_posix()
     except ValueError:
         return
     if not is_tested_code(path):
@@ -909,8 +913,8 @@ def block(reason):
     sys.exit(2)
 
 
-CHECKS = {"commands": check_commands, "makefile": check_makefile, "tests-first": check_edit,
-          "line-endings": check_line_endings, "games": check_games, "decisions": check_decisions,
+CHECKS = {"commands": check_commands, "edits": check_edit, "line-endings": check_line_endings,
+          "games": check_games, "decisions": check_decisions,
           "session-start": check_session_start}
 
 if __name__ == "__main__":

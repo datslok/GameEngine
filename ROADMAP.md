@@ -476,7 +476,10 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] Refused: a code commit without its roadmap line; an exception gives its reason (`roadmap-line-hook`)
   - [x] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at the start (`decision-hooks`)
   - [x] Forbidden flags refused only in a command that builds, not in text naming one (`forbidden-flags`)
-- [ ] CMake with Ninja in place of the makefile, each file's compile command compared before the makefile goes
+- [ ] CMake with Ninja in place of the makefile (`cmake-ninja`)
+  - [x] The hooks know CMake and Ninja: forbidden flags refused in their commands and files
+  - [ ] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
+  - [ ] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
 - [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
   - [ ] Planted bugs run side by side, each in its own copy of the code, never the real file
   - [ ] The hook tests' git repo built once and copied for each test, in place of about 8 `git` calls each

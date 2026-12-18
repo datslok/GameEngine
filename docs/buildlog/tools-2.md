@@ -120,3 +120,8 @@
   - **Beyond Caracal's form:** builds inside `bash -c` and `powershell -Command`, which the old search of the raw text caught.
   - **Given up:** a line that writes a script building with a flag was refused by chance, and passes now.
   - **Planted bugs caught: 20 of 20.**
+- `cmake-ninja` (Dec 18 2026): CMake with Ninja in place of the makefile, planned in three steps, the user's go.
+  - **One build folder for both builds** (CMake's "Ninja Multi-Config"), tried in a small project: with a folder each, as in Caracal, both write the same `.spv` files, and each shader recompiled at every switch between debug and release. O3DE recommends it on Linux for several configurations (docs.o3de.org/docs/user-guide/build/configure-and-build).
+  - **CMake's own release flags** hold `-DNDEBUG`, for C and C++ apart: with only C++'s set, the C file still got it.
+  - **New files still found by themselves,** where CMake's docs advise a list by hand (discourse.cmake.org/t/is-glob-still-considered-harmful-with-configure-depends/808): the check at each build took 0.03 s over our folders.
+  - **The hooks:** one check for every edit, `edits`, in place of `tests-first` and `makefile`, so a new kind of build file needs no new entry in the settings. No costly CMake targets to ask about: CMake only builds, and the makefile's names still start the runs. Planted bugs caught: 16 of 16.
