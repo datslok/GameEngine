@@ -89,9 +89,9 @@ ASKS_MAKE = re.compile(r"-\w*n\w*|-[vh]|--(just-print|dry-run|recon|version|help
 ASKS = {"make": ASKS_MAKE, "mingw32-make": ASKS_MAKE, "ninja": re.compile(r"-[nth]|--(version|help)")}
 ASKS_COMPILER = re.compile(r"--version|--help.*|-###|-dump.+|-print-.+")
 
-# The engine's test programs, the Python tests' files, and make's names that start the game.
+# The engine's test programs, the Python files that run tests, and make's names that start the game.
 TEST_PROGRAMS = {"tests", "gputests"}
-PYTHON_TESTS = re.compile(r"(^|[/\\])(python_tests|test_\w+)\.py$")
+PYTHON_TESTS = re.compile(r"(^|[/\\])(python_tests|plant_bugs|test_\w+)\.py$")
 STARTS_GAME = {"run", "run-release"}
 
 # What shows in the progress window: its starter, and the suite's script, which uses it.

@@ -141,3 +141,11 @@
   - **Replayed on 3,803 logged commands:** 571 refused, all of them builds, tests or unseen background commands but `make clean`, which needn't pass: it works through the starter.
   - **Priority comes with the starter,** where Caracal's check looks for `nice` in front of each command. Background scripts that measure times were among the logged ones, so the refusal names `--normal-priority`.
   - **Planted bugs caught: 27 of 27,** one missed at first (a target holding a query's letters, `test-scene`) and one caught only by a crash.
+- `plant-tool` (Dec 19 2026): a shared tool plants bugs and tells whether the tests catch them; how it works: `docs/architecture/bug-planting.md`.
+  - **Only what a bug changes is built,** where Caracal's tool edits the real file and rebuilds, one bug at a time, and [cargo-mutants](https://mutants.rs/parallelism.html) copies the whole code and build folder a job (2 GB or more each; it advises 2-3 jobs). Our build folder is 1.2 GB.
+  - **[Mull](https://mull.readthedocs.io/en/0.19.0/HowMullWorks.html)'s way left out:** every bug in one program, each behind a switch. It suits bugs made by rules, not hand-written ones, which may change a header or a type.
+  - **Measured:** `mat4.cpp` compiles in 1.0 s as built, 0.3 s without debug symbols; `vulkan_renderer.cpp` 16.5 s and 9.8 s. Linking the debug tests: `ld` 5.6 s, `lld` 0.6 s; 16 links at once 1.6 s.
+  - **From Caracal's tool:** the bugs file's format, `expect:`, the tests run without a bug first, and an added test no bug runs refused. A timeout is no catch here.
+  - **First run, on itself:** 28 of 32 caught. Three crashed (a weak test, two badly chosen bugs) and one hung for minutes, so the time limit was cut from ten times the usual to five, and stopping a test's child programs got a test.
+  - **Planted bugs caught: 38 of 38** in the end: 33 in the tool, 1 in the hook, 4 in the engine (two in `vec3.h`).
+  - **The rest of the speed-up** (tests side by side, `lld` for every build) went on the roadmap. The routine suite's release run took 71 s that day, `testForest` 17.9 s and `testDemoGame` 12.0 s of it; the Python tests 43 s, the hook tests 33.5 s of it. Setting up a hook test's git repo takes 0.23 s, copying one 0.02 s.

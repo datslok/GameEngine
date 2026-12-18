@@ -480,9 +480,13 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] The hooks know CMake and Ninja: forbidden flags refused in their commands and files
   - [x] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
   - [x] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
-- [ ] A shared tool plants bugs: caught, missed or crashed told apart, every file put back
-  - [ ] Planted bugs run side by side, each in its own copy of the code, never the real file
+- [x] A shared tool plants bugs, side by side, with no real file touched; five verdicts (`plant-tool`, `bug-planting.md`)
+- [ ] Tests and builds as quick as they can be, each step planned by itself
   - [ ] The hook tests' git repo built once and copied for each test, in place of about 8 `git` calls each
+  - [ ] The tests side by side, C++ and Python, the longest first, a temp folder each
+  - [ ] The longest tests split up (`testForest`, `testDemoGame`), as the suite can't be quicker than its longest
+  - [ ] A faster linker (`lld`) for every build; the user checks that the games play the same
+  - [ ] The files slowest to compile split up (`vulkan_renderer.cpp`)
 - [ ] The suite runs the Python tests too, and only the docs check when only docs changed
 - [ ] Decide: LF line endings everywhere, in place of CRLF
 
