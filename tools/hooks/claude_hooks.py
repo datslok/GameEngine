@@ -128,8 +128,8 @@ def program_name(word):
     return name[:-4] if name.endswith(".exe") else name
 
 
-# Takes what stands before a command's program off its words: BEFORE_PROGRAM, PowerShell's `$x =`, `timeout 60` and
-# `nice -n 10`.
+# Takes what stands before a command's program off its words: BEFORE_PROGRAM, PowerShell's `$x =`, `timeout 60`,
+# `nice -n 10` and the progress window's starter (tools/run.py ... --).
 def strip_before_program(words):
     while words:
         if BEFORE_PROGRAM.match(words[0]):
@@ -140,6 +140,8 @@ def strip_before_program(words):
             words = words[1:]
             while words and re.match(r"-?\d|-", words[0]):
                 words = words[1:]
+        elif "--" in words and any(word.replace("\\", "/").endswith("tools/run.py") for word in words[:words.index("--")]):
+            words = words[words.index("--") + 1:]
         else:
             break
     return words

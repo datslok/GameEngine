@@ -3,7 +3,7 @@
 - Plain `assert` tests, one `testXxx()` a file. Adding one: `add-test` skill.
 - No GPU or window. GPU tests (`tests/gpu/`, `make gputest`) are their own program, never registered in `test_main.cpp`.
 - Never compile with `-DNDEBUG` (every assert would vanish).
-- The tools' tests are Python, beside each tool (`tools/test_docs_check.py`): `python -I -B <file>`. The docs are checked by `tools/docs_check.py`, not here.
+- The tools' tests are Python, beside each tool (`tools/test_docs_check.py`): `python -I -B <file>`, all of them by `tools/python_tests.py`. The docs are checked by `tools/docs_check.py`, not here.
 
 ## Lists in `test_main.cpp`
 

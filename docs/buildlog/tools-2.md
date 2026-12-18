@@ -99,3 +99,8 @@
   - **Docs commits on `main`,** allowed on Nov 23 as the user's practice, are refused now: 23 direct commits in November up to the 24th and none since, and one had broken the docs test there.
   - **Beyond Caracal's parser:** `xargs sed -i` and `find -exec sed -i`, loops and groups, a plain `git checkout main && git commit`, other repos let through, `git checkout file` without `--`.
   - **Planted bugs caught: 40 of 40,** six not at first: five weak tests, and a real gap, `git checkout main -- && git commit` getting past the rule for `main`.
+- `progress-window` (Dec 18 2026): the user's wish, "a window with a progress bar with everything that runs in the background and takes time"; how it works: `docs/architecture/progress-window.md`.
+  - **One window,** a row a job, not a window each: several would pile up, and each could take the keyboard.
+  - **Opening it** was tried three ways on this PC: through `conhost.exe` it closed at once or took the keyboard; plainly, in Windows Terminal, it was up in half a second and never took it, in three tries.
+  - **Planted bugs caught: 30 of 30.**
+  - **CMake with Ninja next** (the user's choice, Dec 18 2026), before the builds' bars. The gain in speed is small: with nothing to do make takes 0.8 s (7.9 s the first time). The reason is that Ninja rebuilds only the files whose command changed, where all 40 commits to the makefile rebuilt everything; it also counts its steps.

@@ -37,7 +37,8 @@ class CostlyRuns(unittest.TestCase):
                         "build/release/tests.exe --slow", "build/tests.exe --parked", "build/game.exe --golden-check",
                         "build/release/game.exe --cloth-yardstick-dress", "build/release/gputests.exe",
                         "powershell -File tools/visible_tests.ps1 -Arguments --slow",
-                        '& "build/release/tests.exe" --slow', "cd build && make golden", "make release; make gputest"]:
+                        '& "build/release/tests.exe" --slow', "cd build && make golden", "make release; make gputest",
+                        "python -I tools/run.py --name Golden -- make golden"]:
             self.assertIsNotNone(claude_hooks.costly_run(command), command)
 
     # Text that only quotes the costly words runs nothing slow: messages, greps, scripts' strings.

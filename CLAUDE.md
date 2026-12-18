@@ -62,5 +62,6 @@ Makefile, flags, dependencies, packaging: `docs/architecture/build.md`.
 - **A question for the user is headed "Decision needed:",** one a message, never tucked into a report; options and a recommendation as the `plan-change` skill says.
 - **The user judges pictures and simulations by eye:** no game runs, captures, GPU timings or slow tests unasked. Build, run the CPU tests, then say exactly what to look at: game, view, keys, settings.
 - **"Set X so I can see it" goes in `settings.cfg`,** never in the code's defaults, with no test run; set it for them and say its state.
+- Slow commands run through `python -I tools/run.py --name "..." -- <command>`, so the user sees their progress in a window (`docs/architecture/progress-window.md`).
 - Long runs (suite, builds, measurements) go in the background while other work goes on. Before saying one is still going, look at its log and process.
 - Commands for the user to type need no `PATH` prefix. A session's end, or "new session": `new-session` skill.
