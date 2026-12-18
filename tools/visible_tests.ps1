@@ -12,7 +12,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 $folder = if ($Build -eq "release") { "build/release" } else { "build" }
 
-make "BUILD=$Build" "$folder/tests.exe" shaders
+make "BUILD=$Build" tests
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }

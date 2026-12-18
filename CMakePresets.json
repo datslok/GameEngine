@@ -1,0 +1,21 @@
+{
+    "version": 6,
+    "configurePresets": [
+        {
+            "name": "mewton",
+            "displayName": "Debug and release, in one build folder",
+            "generator": "Ninja Multi-Config",
+            "binaryDir": "${sourceDir}/build/cmake",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "gcc",
+                "CMAKE_CXX_COMPILER": "g++",
+                "CMAKE_CONFIGURATION_TYPES": "Debug;Release",
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "debug", "configurePreset": "mewton", "configuration": "Debug" },
+        { "name": "release", "configurePreset": "mewton", "configuration": "Release" }
+    ]
+}

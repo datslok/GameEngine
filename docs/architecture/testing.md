@@ -124,7 +124,7 @@ Pure-function libraries in `assets/shaders/*.glsl`, included by the passes and b
 
 `build/gputests.exe`, its own program (`make gputest`, `make gputest-release`), so `tests.exe` needs no GPU:
 
-- built from `tests/gpu/*.cpp` and the engine objects; `tests/gpu/shaders/*.comp` compiled with `-Isrc -Iassets/shaders -Itests/gpu` (dependency files in `build/obj/shaders/gpu_tests/`);
+- built from `tests/gpu/*.cpp` and the engine objects; `tests/gpu/shaders/*.comp` compiled with `-Isrc -Iassets/shaders -Itests/gpu` (dependency files in `build/cmake/shaders/tests/gpu/shaders/`);
 - the make target then runs `game.exe --golden-check`.
 
 `gpu_test_main`: a windowless `VulkanDevice{nullptr, true}` (validation on), one `GpuFunctionRunner`, then every `gpuTest<Library>` in order, the report printed. Exit 1 on any failed group, any validation error, or an exception.

@@ -51,19 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/claude_hooks.py\" tests-first",
-            "timeout": 30
-          },
-          {
-            "type": "command",
-            "if": "Edit(**/[Mm]akefile)",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/claude_hooks.py\" makefile",
-            "timeout": 30
-          },
-          {
-            "type": "command",
-            "if": "Write(**/[Mm]akefile)",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/claude_hooks.py\" makefile",
+            "command": "python -I \"$CLAUDE_PROJECT_DIR/tools/hooks/claude_hooks.py\" edits",
             "timeout": 30
           }
         ]

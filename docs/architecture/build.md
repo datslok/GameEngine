@@ -1,14 +1,27 @@
 # Build
 
-Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
+Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`, `tools/visible_tests.ps1`
 
-## Makefile
+CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the makefile gives both short names.
 
-- Finds `src/**/*.cpp` recursively (`rwildcard`), `tests/*.cpp` and `tests/gpu/*.cpp`; new files need no makefile change.
-- One object per source in `build/obj/` (mirroring the folders); the game and the tests link the same engine objects.
-- Header dependencies from GCC's `-MMD -MP` `.d` files; a makefile change rebuilds everything.
-- Parallel on every core: `MAKEFLAGS += -j$(nproc) --output-sync=target` (`make JOBS=1` to override). A one-file change rebuilds in about 2 s.
-- External C: MikkTSpace with `gcc -std=c99`; Dear ImGui with `-Warray-bounds` off for its files only.
+## CMake and Ninja
+
+| Command | Does |
+|---|---|
+| `make`, `make release`, `make run GAME=forest`, ... | What people and scripts use: configures when needed, builds, runs (`README.md`) |
+| `make tests` | The test program, not run |
+| `cmake --preset mewton` | Configures `build/cmake/`; a build does it again by itself when `CMakeLists.txt` changes, make when the presets do |
+| `cmake --build --preset debug` (or `release`) `--target game` | What make runs; also `tests`, `gputests`, `shaders` |
+
+- **Sources are found, not listed:** `src/**/*.cpp`, `tests/*.cpp` and `tests/gpu/*.cpp`, looked for at every build (`CONFIGURE_DEPENDS`), so a new file needs no change.
+- **One object per source,** in `build/cmake/CMakeFiles/`; the game and both test programs link the same engine objects (an `OBJECT` library).
+- **What rebuilds:** a file whose own command, source or headers changed. Ninja keeps each command, so a flag changed for one file rebuilds that file, not everything. One changed file takes about 3 s.
+- **Parallel on every core** (`make JOBS=1` to override).
+- **One build folder for both builds** (the "Ninja Multi-Config" generator), so they share one record of the shaders. With a folder each, every shader would compile again at each switch between them, as each sees the other's newer file.
+- **Flags** are set for C and C++ each, since CMake's own hold `-DNDEBUG` for a release. A file with flags of its own (`add_flags`) that does not exist stops the configuring, so a renamed file can't lose them.
+- **File names in asserts** stay relative to the repo (`-fmacro-prefix-map`), as CMake gives the compiler full paths.
+- **External C:** MikkTSpace, volk and bc7enc's encoder with `gcc -std=c99`; Dear ImGui and the other vendored C++ with `-Warray-bounds` off for their files only.
+- **Editors** find every file's command in `build/cmake/compile_commands.json`.
 
 ## Two builds
 
@@ -18,14 +31,14 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 | Flags | `-std=c++23 -Wall -Wextra -g -O0` | same with `-O2` |
 | Exceptions | `src/cloth/`, the signed distance field and the sky visibility bake (with the level's ray code) at `-O2`: too hot to run unoptimised | — |
 
-- `BUILD=debug|release` picks `OPTIMISATION` and `BUILD_DIR`; release targets re-run make with `BUILD=release`, so switching never rebuilds the other.
+- `make BUILD=debug|release` picks the build; the `-release` names re-run make with `BUILD=release`. Each build has its own objects, so switching never rebuilds the other.
 - Both keep `-g`. Never `-DNDEBUG` (tests rely on `assert`), never `-ffast-math` or `-Ofast`, which turns it on. Planting's files (`scene/planting`, `planting_maps`, `terrain_heights`) add `-ffp-contract=off`: they must round as the GPU's `precise` copy does (`planting.md`).
 - Tiny maths (`Vec2`, `Vec3`, `Vec4`, `Mat4 * Vec4`, `transformPoint`, `transformDirection`) is defined in headers so it inlines. `-flto` is not used: a one-file rebuild took 20 s instead of 3 for 3-9% speed.
 
 ## Shaders
 
 - `glslc --target-env=vulkan1.3 -Isrc`: `.vert`, `.frag`, `.comp`, `.mesh` in `assets/shaders/` → `.spv`.
-- glslc's `-MD` files in `build/obj/shaders/` rebuild a shader when an included file changes.
+- glslc's `-MD` files in `build/cmake/shaders/` rebuild a shader when an included file changes.
 - Shaders include the macro-only `*_shared.h` headers they share with C++ (rule: `.claude/rules/shader-mirror.md`).
 
 ## Dependencies
@@ -40,7 +53,7 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 | NVIDIA Streamline (DLSS) | MIT headers in `external/streamline/include`; DLLs fetched by `python tools/fetch_streamline.py` | Signature-checked at load (`-lwintrust -lcrypt32`); started before the device |
 
 - Every Vulkan call goes through volk (`-DVK_NO_PROTOTYPES`); nothing links against the loader.
-- The makefile copies the FSR and Streamline DLLs beside each build's exe.
+- The build copies the FSR and Streamline DLLs beside each build's exe.
 - The validation layers live in `C:\msys64\ucrt64\bin`, where the loader does not look: the makefile exports `VK_ADD_LAYER_PATH`; set it yourself to start `game.exe` another way.
 - The validation callback skips one warning, `rw_luma_history` (a bug in AMD's DLL).
 
@@ -60,8 +73,7 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
 | Check | When | Does |
 |---|---|---|
 | `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG`, `-ffast-math` or `-Ofast` (below); blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
-| `tests-first` | Before an Edit or Write of code, and (in `commands`) before a commit | Blocks code while no test has changed since the branch's last code commit (below) |
-| `makefile` | Before an Edit or Write of the Makefile | Blocks the same flags outside comments |
+| `edits` | Before an Edit or Write | Blocks code while no test has changed since the branch's last code commit (below; `commands` checks again before a commit), and the forbidden flags in a build file (below) |
 | `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
 | `games` | When Claude ends a turn | Keeps the turn going while a game copy with `--port 47620` (Claude's, never the user's) runs |
 | `decisions` | When Claude ends a turn | Keeps the turn going once when the reply asks a "Decision needed:" question and the `plan-change` skill was never loaded this session (below) |
@@ -74,8 +86,9 @@ Covers: `makefile`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_stream
   - The hook runs before the line, so a branch made or left in it (`git checkout -b x && git commit`) is followed: surely through `&&`; after any other break the switch may have failed, so both branches are possible.
   - Commands on another repo (`git -C`, or after `cd <folder> &&`) pass.
   - **Not seen:** what a script file, `bash -c "..."` (but for forbidden flags) or a quoted `$(...)` runs.
-- **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
-  - **Not seen:** a build in a script file, even one the same line writes.
+- **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: CMake, Ninja, make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
+  - **In a build file** (`forbidden_flags_in_build_file`): refused outside comments in the makefile, `CMakeLists.txt`, `.cmake` files and `CMakePresets.json` or `CMakeUserPresets.json`, also CMake's bare `NDEBUG`, which defines the macro without `-D`.
+  - **Not seen:** a build in a script file, even one the same line writes; the flags CMake adds itself when a build file sets none.
 - **Work thrown away** (`save_before_discarding`): `git checkout` of files, `restore`, `reset --hard` or `--merge`, `clean`, `stash` and a forced switch, run alone, first have every uncommitted and new file saved as a commit on no branch, `refs/discarded/<time>`.
   - **Back:** `python -I tools/hooks/claude_hooks.py bring-back refs/discarded/<time> [file ...]`, byte for byte (no line-ending conversion); what the files hold then is saved first. The saves: `git for-each-ref refs/discarded/`.
   - **Refused:** in a chain, since the save comes before the line starts and would miss what the line wrote; `clean -x`, since ignored files are in no save; and when the save fails.

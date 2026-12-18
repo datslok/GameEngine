@@ -120,3 +120,14 @@
   - **Beyond Caracal's form:** builds inside `bash -c` and `powershell -Command`, which the old search of the raw text caught.
   - **Given up:** a line that writes a script building with a flag was refused by chance, and passes now.
   - **Planted bugs caught: 20 of 20.**
+- `cmake-ninja` (Dec 18 2026): CMake with Ninja in place of the makefile, planned in three steps, the user's go.
+  - **One build folder for both builds** (CMake's "Ninja Multi-Config"), tried in a small project: with a folder each, as in Caracal, both write the same `.spv` files, and each shader recompiled at every switch between debug and release. O3DE recommends it on Linux for several configurations (docs.o3de.org/docs/user-guide/build/configure-and-build).
+  - **CMake's own release flags** hold `-DNDEBUG`, for C and C++ apart: with only C++'s set, the C file still got it.
+  - **New files still found by themselves,** where CMake's docs advise a list by hand (discourse.cmake.org/t/is-glob-still-considered-harmful-with-configure-depends/808): the check at each build took 0.03 s over our folders.
+  - **The hooks:** one check for every edit, `edits`, in place of `tests-first` and `makefile`, so a new kind of build file needs no new entry in the settings. No costly CMake targets to ask about: CMake only builds, and the makefile's names still start the runs. Planted bugs caught: 16 of 16.
+  - **CMake beside the makefile, the same build:** all 660 files in both builds have the same flags, and the same machine code and data in every object; so do all 180 shaders. Only the debug symbols differ, which hold full paths.
+  - **Full builds** (the game, both test programs, the shaders; 16 threads, low priority): make 126 s debug and 144 s release, Ninja 105 and 123. One run each, make's first, so part of the gain may be files already in memory. One file changed: 3.2 s against 4.0. Nothing to do: 0.1 s against 0.8.
+  - **A flag changed for planting's three files** rebuilt those three and linked; with make, everything.
+  - **Found on the way:** the cluster culling GPU test's shader had not compiled since `vsm-terrain-bounds`, as only `make gputest` builds those shaders and it was never run after. CMake builds them with `gputests`.
+  - **Planted bugs caught:** 15 of 15 in the comparing script, one only by an error at first; 3 of 3 in the docs check, which now reads the CMake files' names too.
+  - **The switch:** all 22 calls tried of make's names, with and without `GAME`, run the same programs as before (`make -n`, old makefile against new). The comparing script was deleted with the old makefile, its work done.
