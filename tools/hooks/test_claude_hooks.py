@@ -60,17 +60,38 @@ class ForbiddenFlags(unittest.TestCase):
     # -DNDEBUG removes the asserts the tests rely on; -ffast-math breaks NaN checks and changes results.
     def test_flags_in_builds_are_blocked(self):
         for command in ['make CXXFLAGS="-O2 -DNDEBUG"', "g++ -ffast-math -c a.cpp", "make EXTRA_FLAGS=-ffast-math",
-                        "clang++ -DNDEBUG x.cpp"]:
+                        "clang++ -DNDEBUG x.cpp", "g++ -D NDEBUG a.cpp", "g++ -Ofast a.cpp", "cd x && gcc -Ofast a.c",
+                        "python -I tools/run.py --name Build -- make X=-Ofast"]:
             self.assertIsNotNone(claude_hooks.forbidden_flags(command), command)
 
-    # Searching for the flags' names is not building with them.
-    def test_searches_pass(self):
-        for command in ['grep -n -E "NDEBUG|fast-math" Makefile', "make release", 'git log --grep "-ffast-math"']:
+    # A flags variable reaches the build after it, however the shell sets it.
+    def test_flags_variables_are_blocked(self):
+        for command in ["CXXFLAGS=-DNDEBUG make", "export CXXFLAGS=-DNDEBUG; make", "CXXFLAGS=-Ofast; g++ $CXXFLAGS a.cpp",
+                        '$env:CXXFLAGS = "-O2 -DNDEBUG"; make', "export LDFLAGS+=-ffast-math"]:
+            self.assertIsNotNone(claude_hooks.forbidden_flags(command), command)
+
+    # A shell given its commands as text runs them too.
+    def test_builds_in_another_shell_are_blocked(self):
+        for command in ['bash -c "make X=-ffast-math"', "sh -lc 'cd x && g++ -DNDEBUG a.cpp'",
+                        'powershell -NoProfile -Command "make X=-DNDEBUG"', "powershell -Command make X=-DNDEBUG",
+                        "bash -c \"bash -c 'make X=-Ofast'\""]:
+            self.assertIsNotNone(claude_hooks.forbidden_flags(command), command)
+        for command in ['bash -c "grep -e -DNDEBUG makefile"', "bash -c", 'bash -c "make" && echo "-DNDEBUG"']:
+            self.assertIsNone(claude_hooks.forbidden_flags(command), command)
+
+    # Naming a flag is not building with it, also beside a build's name or a build.
+    def test_naming_the_flags_passes(self):
+        for command in ['grep -n -E "NDEBUG|fast-math" Makefile', "make release", 'git log --grep "-ffast-math"',
+                        'git commit -m "makefile: never -DNDEBUG in make"', 'echo "g++ -ffast-math is blocked"',
+                        "grep -n -e -DNDEBUG makefile", "cat > notes.md <<'END'\nmake X=-DNDEBUG\nEND",
+                        "make # never -DNDEBUG", 'make && git commit -m "no -ffast-math"',
+                        'echo "CXXFLAGS=-DNDEBUG"', "g++ -DNDEBUGGER -Ofaster a.cpp"]:
             self.assertIsNone(claude_hooks.forbidden_flags(command), command)
 
     # Makefile edits: the flags in a recipe are blocked, in a comment they are not.
     def test_makefile_text(self):
         self.assertIsNotNone(claude_hooks.forbidden_flags_in_makefile("E:/r/Makefile", "CXXFLAGS += -ffast-math\n"))
+        self.assertIsNotNone(claude_hooks.forbidden_flags_in_makefile("E:/r/makefile", "CXXFLAGS += -Ofast\n"))
         self.assertIsNone(claude_hooks.forbidden_flags_in_makefile(
             "E:/r/Makefile", "# Never -DNDEBUG or -ffast-math (they break the tests).\n"))
         self.assertIsNone(claude_hooks.forbidden_flags_in_makefile("E:/r/src/a.cpp", "// -ffast-math\n"))
