@@ -3,14 +3,18 @@
 Registered in .claude/settings.json; how each works: docs/architecture/build.md ("Claude Code hooks"); tested by
 tools/hooks/test_claude_hooks.py.
 Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSON on stdin.
-  commands      PreToolUse, Bash and PowerShell: forbidden flags, code commits on main, costly runs; before a
-                commit, code without a changed test, and a reminder naming facts (names, numbers, links) gone from
-                every doc
+  commands      PreToolUse, Bash and PowerShell: forbidden flags, sed -i on the repo's files, commits on main,
+                merging or pushing with files uncommitted, costly runs; saves uncommitted work before a command
+                throws it away; before a commit, code without a changed test, and a reminder naming facts (names,
+                numbers, links) gone from every doc
   tests-first   PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit
   makefile      PreToolUse, Edit and Write: forbidden flags written into the Makefile
   line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
   games         Stop: Claude's own game copies (--port 47620) still running
 Exit 2 blocks the call and shows stderr to Claude; a costly run prints a permission question instead.
+
+Run by hand, to get back work a command threw away (every file of the save, or those named):
+  python -I tools/hooks/claude_hooks.py bring-back refs/discarded/<time> [file ...]
 """
 
 import json
@@ -18,6 +22,9 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -29,23 +36,48 @@ COSTLY_FLAG = re.compile(r"--(slow|parked|golden-check|golden-save|cloth-yardsti
 # Programs that take those flags: the engine's executables and the visible test runner.
 TAKES_COSTLY_FLAGS = re.compile(r"(tests|game)\.exe$|visible_tests\.ps1$")
 
-# A heredoc's body (the text a script feeds a program), from its << line to its closing word.
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1\s*(\n|$)", re.DOTALL)
+# A heredoc's body (the text a script feeds a program), from its << to its closing word; the rest of its first line
+# (group 2) still runs.
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n(?:.*?\n)?\s*\1[ \t]*(?=\n|$)", re.DOTALL)
 
-# Quoted text holding a space is a message or a string, not a program's name (a quoted path has no spaces).
-QUOTED_PHRASE = re.compile(r"\"[^\"]*\s[^\"]*\"|'[^']*\s[^']*'")
+# Text that runs nothing: PowerShell's here-strings, quoted text (group 1 or 2 holds what is inside), comments.
+QUOTED_OR_COMMENT = re.compile(r"@(?P<mark>['\"])\n(?P<here>.*?)\n(?P=mark)@|\"(?P<double>[^\"]*)\"|'(?P<single>[^']*)'|"
+                               r"(?<![^\s;&|(])#[^\n]*", re.DOTALL)
 
-# Where one command ends and the next starts.
-COMMAND_BREAK = re.compile(r"&&|\|\||[;|\n]")
+# Where one command ends and the next starts; captured, since && (the next runs only if this one worked) matters. An
+# escaped bracket or semicolon is an argument (find's), and the & of 2>&1 ends nothing.
+COMMAND_BREAK = re.compile(r"(&&|\|\||(?<!\\)[;()]|\||\n|(?<![<>&])&(?![&>\d]))")
+
+# A line broken inside a command: bash's backslash, PowerShell's backtick.
+LINE_CONTINUED = re.compile(r"[\\`]\n")
+
+# Words before a command's program: shell keywords, programs that run another, bash's VAR=value.
+BEFORE_PROGRAM = re.compile(r"^(!|\{|do|then|else|elif|if|while|until|time|nohup|env|command|sudo|exec|\w+=.*)$")
+
+CHANGES_FOLDER = {"cd", "set-location", "pushd"}
+
+# git options that take the next word as their value.
+GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
+
+# git's ways to make a branch and switch to it, by subcommand: the branch's name is the word after the option.
+MAKES_BRANCH = {"checkout": {"-b", "-B", "--orphan"}, "switch": {"-c", "-C", "--create", "--force-create", "--orphan"}}
+
+# git subcommands that put a commit on the branch; a merge has its own rule.
+COMMITS = {"commit", "cherry-pick", "revert", "am"}
+
+# sed's options for changing files in place, alone or among its one-letter options.
+SED_IN_PLACE = re.compile(r"-[nErsuz]*i.*|--in-place(=.*)?")
+
+# Where work about to be thrown away is saved, a commit each, and how long it stays.
+SAVES = "refs/discarded/"
+SAVES_KEPT_DAYS = 14
+SAVE_TIME = "%Y%m%d-%H%M%S"
 
 # Flags that break the tests: -DNDEBUG removes the asserts, -ffast-math changes floating-point results.
 FORBIDDEN_FLAG = re.compile(r"-DNDEBUG\b|-ffast-math\b")
 
 # A command that builds: only then is a forbidden flag a problem (a search for the flag's name is fine).
 BUILDS = re.compile(r"(?<![\w-])(make|g\+\+|gcc|clang\+\+|clang|c\+\+)(?![\w-])|CXXFLAGS|CFLAGS")
-
-GIT_COMMIT = re.compile(r"\bgit\s+(-C\s+\S+\s+)?commit\b")
-GIT_MERGE = re.compile(r"\bgit\s+(-C\s+\S+\s+)?merge\b([^;&|\n]*)")
 
 # Folders whose files are CRLF (CLAUDE.md rule 10); root files such as README.md keep their own endings.
 CRLF_FOLDERS = ["src", "tests", "assets/shaders", "tools"]
@@ -78,32 +110,186 @@ MOST_FILES_NAMED = 5
 CLAUDE_GAME_PORT = re.compile(r"--port\s+47620\b")
 
 
-# The programs a command line runs, each as its list of words, with heredoc bodies and quoted phrases left out, so
-# text that only mentions a costly run (a commit message, a grep, a script's strings) does not count as one.
-def commands_run(command):
-    text = QUOTED_PHRASE.sub('""', HEREDOC.sub("\n", command))
+# One program a command line runs. words: its words, each quoted text one word without its quotes; text: as typed;
+# after_success: joined to the command before by &&, so it runs only if that one worked; outside: a cd before it, joined
+# by &&, left the repo.
+@dataclass
+class Command:
+    program: str
+    words: list
+    text: str
+    after_success: bool
+    outside: bool
+
+
+# A program's name from how it is called: no folder, no .exe, lower case.
+def program_name(word):
+    name = word.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    return name[:-4] if name.endswith(".exe") else name
+
+
+# Takes what stands before a command's program off its words: BEFORE_PROGRAM, PowerShell's `$x =`, `timeout 60` and
+# `nice -n 10`.
+def strip_before_program(words):
+    while words:
+        if BEFORE_PROGRAM.match(words[0]):
+            words = words[1:]
+        elif len(words) > 1 and words[0].startswith("$") and words[1] == "=":
+            words = words[2:]
+        elif program_name(words[0]) in ("timeout", "nice"):
+            words = words[1:]
+            while words and re.match(r"-?\d|-", words[0]):
+                words = words[1:]
+        else:
+            break
+    return words
+
+
+# The programs a command line runs, heredoc bodies and comments left out. Quoted text is hidden behind a mark while
+# the line is split, so a message holding "; git push" starts no command, and put back in the words after.
+def commands_run(line):
+    quoted = []
+
+    def hide(match):
+        if match.group(0).startswith("#"):
+            return ""
+        inside = next(text for text in match.group("here", "double", "single") if text is not None)
+        quoted.append((match.group(0), inside))
+        return f"\x00{len(quoted) - 1}\x00"
+
+    def put_back(text, quotes):
+        return re.sub(r"\x00(\d+)\x00", lambda match: quoted[int(match.group(1))][0 if quotes else 1], text)
+
+    hidden = QUOTED_OR_COMMENT.sub(hide, HEREDOC.sub(r"\2\n", line))
+    pieces = COMMAND_BREAK.split(LINE_CONTINUED.sub(" ", hidden))  # command, break, command, break, ...
     commands = []
-    for part in COMMAND_BREAK.split(text):
-        words = [word.strip("\"'") for word in part.split()]
-        if words:
-            commands.append(words)
+    joined = outside = False
+    for index in range(0, len(pieces), 2):
+        if index > 0:
+            # A line break right after && still joins.
+            joined = pieces[index - 1] == "&&" or (joined and pieces[index - 1] == "\n" and not pieces[index - 2].strip())
+        words = [put_back(word, quotes=False) for word in strip_before_program(pieces[index].split())]
+        if not words:
+            continue
+        outside = outside and joined
+        command = Command(program_name(words[0]), words, put_back(pieces[index], quotes=True).strip(), joined, outside)
+        commands.append(command)
+        if command.program in CHANGES_FOLDER and len(words) > 1:
+            outside = not in_repo(words[-1])
     return commands
 
 
+# Whether a path is the repo's: relative, or absolute under its root (C:/x or Git Bash's /c/x).
+def in_repo(path):
+    path = path.replace("\\", "/").lower()
+    drive = re.match(r"/([a-z])(/|$)", path)
+    if drive is not None:
+        path = f"{drive.group(1)}:/{path[3:]}"
+    if not re.match(r"[a-z]:/|/|~", path):
+        return True
+    root = REPO_ROOT.as_posix().lower()
+    return path.rstrip("/") == root or path.startswith(root + "/")
+
+
+# A git command's subcommand and the words after it, or None when it isn't git or works on another repo.
+def git_subcommand(command):
+    if command.program != "git" or command.outside:
+        return None
+    words = command.words[1:]
+    while words and words[0].startswith("-"):
+        if words[0] == "-C" and len(words) > 1 and not in_repo(words[1]):
+            return None
+        words = words[2:] if words[0] in GIT_OPTIONS_WITH_VALUE else words[1:]
+    return (words[0], words[1:]) if words else None
+
+
+# The git commands a line runs on this repo, as (command, subcommand, the words after it).
+def git_commands(line):
+    found = [(command, git_subcommand(command)) for command in commands_run(line)]
+    return [(command, *subcommand) for command, subcommand in found if subcommand is not None]
+
+
+# The branch a git command makes and switches to, or None.
+def made_branch(name, words):
+    for index, word in enumerate(words[:-1]):
+        if word in MAKES_BRANCH.get(name, ()):
+            return words[index + 1]
+    return None
+
+
+# The branch a git command switches to, or None; `branches` are those there are.
+def switched_to(name, words, branches):
+    if name not in MAKES_BRANCH:
+        return None
+    made = made_branch(name, words)
+    named = [word for word in words if not word.startswith("-")]
+    return made or (named[0] if len(named) == 1 and named[0] in branches else None)
+
+
+# git_commands, each with the set of branches it may run on. The hook runs before the line, so it starts from the one
+# checked out now. A switch counts surely only through a chain of &&; after any other break it may have failed, so
+# every branch met so far is possible.
+def git_commands_on_branches(line, branch, branches):
+    met = {branch}
+    possible = {branch}
+    found = []
+    for command in commands_run(line):
+        if not command.after_success:
+            possible = set(met)
+        name, words = git_subcommand(command) or (None, [])
+        if name is None:
+            continue
+        found.append((command, name, words, possible))
+        target = switched_to(name, words, branches)
+        if target is not None:
+            met.add(target)
+            possible = {target}
+    return found
+
+
 # Why a command needs the user's go first, or None for a routine command.
-def costly_run(command):
-    for words in commands_run(command):
-        program = words[0].replace("\\", "/").rsplit("/", 1)[-1]
-        if program == "make":
+def costly_run(line):
+    for command in commands_run(line):
+        words = command.words
+        if command.program == "make":
             costly = [word for word in words[1:] if COSTLY_TARGET.match(word)]
-        elif program == "gputests.exe":
-            costly = [program]
+        elif command.program == "gputests":
+            costly = [command.program]
         elif any(TAKES_COSTLY_FLAGS.search(word) for word in words[:3]):
             costly = [word for word in words[1:] if COSTLY_FLAG.match(word)]
         else:
             costly = []
         if costly:
-            return f"'{' '.join(words)}' runs slow, GPU or golden tests: the user asks for these themselves."
+            return f"'{command.text}' runs slow, GPU or golden tests: the user asks for these themselves."
+    return None
+
+
+# Why a line must not run, or None: sed changing the repo's files in place. It turned CRLF files into LF twice
+# (docs/MISTAKES_FIXED.md), and says nothing when its text isn't found. Files xargs feeds it have no name here, so
+# they count as the repo's.
+def sed_in_place(line):
+    for command in commands_run(line):
+        words = command.words
+        fed = None
+        if command.program in ("xargs", "find"):
+            fed = words[1:]
+            words = words[next((index for index, word in enumerate(words) if program_name(word) == "sed"), len(words)):]
+        elif command.program != "sed":
+            continue
+        options = words[1:]
+        if command.outside or not any(SED_IN_PLACE.fullmatch(word) for word in options):
+            continue
+        if command.program == "find":
+            files = [word for index, word in enumerate(fed) if not any(earlier.startswith("-") for earlier in fed[:index + 1])]
+        elif command.program == "xargs":
+            files = ["fed by xargs"]
+        else:
+            files = [word for word in options if not word.startswith("-")]
+            if not any(word.startswith(("-e", "-f", "--expression", "--file")) for word in options):
+                files = files[1:]  # the first is sed's script
+        if any(in_repo(file) for file in files) or not files:
+            return ("sed -i turns CRLF files into LF and is silent when its text isn't found: change the repo's files "
+                    "with Edit. A file elsewhere is named by its full path.")
     return None
 
 
@@ -126,19 +312,86 @@ def forbidden_flags_in_makefile(path, text):
     return None
 
 
-# Why a git command breaks the branch flow (CLAUDE.md rule 9), or None. Markdown-only commits on main are allowed
-# (docs touch-ups), as is the commit that finishes a merge.
-def main_branch_problem(command, branch, merging, changed_paths):
-    if branch != "main":
-        return None
-    code = [path for path in changed_paths if not path.lower().endswith(".md")]
-    if GIT_COMMIT.search(command) and not merging and code:
-        return (f"Committing code straight onto main ({', '.join(code[:5])}): make a feature branch, commit there, "
-                f"then merge with --no-ff (CLAUDE.md rule 9).")
-    for merge in GIT_MERGE.finditer(command):
-        options = merge.group(2)
-        if "--no-ff" not in options and not re.search(r"--(abort|continue|quit)\b", options):
+# Why a line breaks the branch flow (CLAUDE.md rule 9), or None: on main the only commit is the one finishing a merge,
+# and a merge keeps its branch in the history.
+def main_branch_problem(line, branch, merging, branches):
+    for command, name, words, possible in git_commands_on_branches(line, branch, branches):
+        if "main" not in possible or ends_begun(words):
+            continue
+        if name in COMMITS and not merging:
+            return (f"'{command.text}' would commit straight onto main: make a branch, commit there, merge with --no-ff "
+                    f"(CLAUDE.md rule 9). In one line, join them with && (git checkout -b x && git commit ...).")
+        if name == "merge" and "--no-ff" not in words:
             return "Merges into main use --no-ff (CLAUDE.md rule 9)."
+    return None
+
+
+# Whether a merge's words (or a cherry-pick's) stop or finish one already begun.
+def ends_begun(words):
+    return any(word in ("--abort", "--continue", "--quit") for word in words)
+
+
+# Why a line must not merge or push, or None: files are uncommitted, so a commit before it failed or was forgotten and
+# its work would be left out. A commit earlier in the line counts only through a chain of &&.
+def uncommitted_problem(line, changed):
+    if not changed:
+        return None
+    committed = False
+    for command in commands_run(line):
+        committed = committed and command.after_success
+        name, words = git_subcommand(command) or (None, [])
+        committed = committed or name == "commit"
+        merges = name == "merge" and not ends_begun(words)
+        pushes = name == "push" and not any(word in ("--delete", "-d") for word in words)
+        if (merges or pushes) and not committed:
+            return (f"'{command.text}' while files are uncommitted ({', '.join(changed[:MOST_FILES_NAMED])}): did a "
+                    f"commit fail? Commit them first and see it succeed; if they are the user's own, ask.")
+    return None
+
+
+# Whether one of a command's one-letter options is among `letters` (-SW holds S and W).
+def has_letter(words, letters):
+    return any(re.match(r"-[a-zA-Z]", word) and set(word[1:]) & set(letters) for word in words)
+
+
+# Whether a git command throws away work git hasn't kept. is_commit tells a branch or commit from a file: a checkout
+# naming anything else puts files back.
+def discards_work(name, words, is_commit):
+    if name == "checkout":
+        if "--" in words or "--force" in words or has_letter(words, "f"):
+            return True
+        named = [word for word in words if not word.startswith("-")]
+        return made_branch(name, words) is None and any(not is_commit(word) for word in named)
+    if name == "switch":
+        return "--force" in words or "--discard-changes" in words or has_letter(words, "f")
+    if name == "restore":
+        only_staged = "--staged" in words or has_letter(words, "S")
+        return not only_staged or "--worktree" in words or has_letter(words, "W")
+    if name == "reset":
+        return "--hard" in words or "--merge" in words
+    if name == "clean":
+        return "--dry-run" not in words and not has_letter(words, "n")
+    return name == "stash" and words[:1] not in (["list"], ["show"])
+
+
+# The commands of a line that throw work away.
+def discarding_commands(line, is_commit):
+    return [command for command, name, words in git_commands(line) if discards_work(name, words, is_commit)]
+
+
+# Why a line that throws work away must not run, or None. The save is made before the line starts, so what the line
+# itself wrote first would not be in it; and ignored files are in no save.
+def discarding_problem(line, is_commit):
+    discarding = discarding_commands(line, is_commit)
+    if not discarding:
+        return None
+    for command, name, words in git_commands(line):
+        if name == "clean" and has_letter(words, "xX") and command in discarding:
+            return (f"'{command.text}' deletes ignored files too (settings.cfg, assets/forest/), which can't be saved: "
+                    f"delete what must go by name.")
+    if len([command for command in commands_run(line) if command.program not in CHANGES_FOLDER]) > 1:
+        return (f"'{discarding[0].text}' throws work away: run it alone, as its own call, so the work is saved first "
+                f"and the loss is seen.")
     return None
 
 
@@ -292,6 +545,118 @@ def is_merging():
     return git("rev-parse", "-q", "--verify", "MERGE_HEAD") != ""
 
 
+# Whether a word names a branch or commit.
+def is_commit(word):
+    return git("rev-parse", "-q", "--verify", word + "^{commit}") != ""
+
+
+# The local branches' names.
+def local_branches():
+    return set(git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines())
+
+
+# Runs git in the repo and returns its output's bytes; raises CalledProcessError when git fails.
+def git_bytes(*arguments, data=None, index=None):
+    environment = dict(os.environ, GIT_INDEX_FILE=index) if index is not None else None
+    return subprocess.run(["git", "-C", str(REPO_ROOT), *arguments], input=data, capture_output=True, check=True,
+                          env=environment).stdout
+
+
+# A free name for a save, by the time.
+def save_name(ending=""):
+    stamp = time.strftime(SAVE_TIME) + ending
+    taken = git("for-each-ref", "--format=%(refname)", SAVES).splitlines()
+    names = [SAVES + stamp] + [f"{SAVES}{stamp}-{count}" for count in range(2, len(taken) + 3)]
+    return next(name for name in names if name not in taken)
+
+
+# Saves every uncommitted and new file as a commit under SAVES, on no branch, and returns (its name, the files), or None
+# with nothing to save. Bytes go in as they are, without git's line-ending conversion, so they come back the same; an
+# index of its own leaves what is staged alone. Costs time by the files changed. Saves past their days go.
+def save_work():
+    files = [path for path in dict.fromkeys(uncommitted_paths()) if (REPO_ROOT / path).is_file()]
+    if not files:
+        return None
+    blobs = git_bytes("hash-object", "-w", "--no-filters", "--stdin-paths",
+                      data="".join(path + "\n" for path in files).encode("utf-8")).decode().split()
+    entries = "".join(f"100644 {blob}\t{path}\0" for blob, path in zip(blobs, files, strict=True)).encode("utf-8")
+    with tempfile.TemporaryDirectory() as folder:
+        index = str(Path(folder) / "index")
+        git_bytes("read-tree", "HEAD", index=index)
+        git_bytes("update-index", "--add", "--replace", "-z", "--index-info", data=entries, index=index)
+        tree = git_bytes("write-tree", index=index).decode().strip()
+    commit = git_bytes("commit-tree", tree, "-p", "HEAD", "-m", "Work saved before a command threw it away").decode().strip()
+    name = save_name()
+    git_bytes("update-ref", name, commit)
+    remove_old_saves()
+    return name, files
+
+
+# Saves every stash, which a dropped one would be lost from; returns the names.
+def save_stashes():
+    names = []
+    for commit in git("stash", "list", "--format=%H").splitlines():
+        names.append(save_name("-stash"))
+        git_bytes("update-ref", names[-1], commit)
+    remove_old_saves()
+    return names
+
+
+# Removes the saves past their days, by the time in their name: a stash's commit may be far older than its save.
+def remove_old_saves():
+    oldest = time.strftime(SAVE_TIME, time.localtime(time.time() - SAVES_KEPT_DAYS * 86400))
+    for name in git("for-each-ref", "--format=%(refname)", SAVES).splitlines():
+        if name.removeprefix(SAVES) < oldest:
+            git("update-ref", "-d", name)
+
+
+# Writes a save's files back (all it changed, or those named), what they hold now saved first. A stash went in through
+# git's line-ending conversion, so it comes out through it.
+def bring_back(arguments):
+    if not arguments or not arguments[0].startswith(SAVES) or not is_commit(arguments[0]):
+        sys.exit(f"bring-back {SAVES}<time> [file ...]; the saves: git for-each-ref {SAVES}")
+    save, wanted = arguments[0], arguments[1:]
+    how = ["--filters"] if "-stash" in save else ["blob"]
+    held = {}
+    for commit, before in [(save, save + "^1"), (save + "^3", None)]:  # a stash's third parent holds its new files
+        if is_commit(commit):
+            listed = (["diff", "--name-only", "--diff-filter=d", "-z", before, commit] if before else
+                      ["ls-tree", "-r", "--name-only", "-z", commit])
+            held.update({path: commit for path in git_bytes(*listed).decode("utf-8").split("\0") if path})
+    missing = [path for path in wanted if path not in held]
+    if missing:
+        sys.exit(f"Not in {save}: {', '.join(missing)}. It holds: {', '.join(held)}")
+    contents = {path: git_bytes("cat-file", *how, f"{held[path]}:{path}") for path in wanted or held}
+    saved = save_work()
+    for path, data in contents.items():
+        (REPO_ROOT / path).parent.mkdir(parents=True, exist_ok=True)
+        (REPO_ROOT / path).write_bytes(data)
+    print(f"Back from {save}: {', '.join(contents)}." + (f" What was there before: {saved[0]}." if saved else ""))
+
+
+# Saves what a line is about to throw away and tells Claude where; refuses the line when the save fails.
+def save_before_discarding(line):
+    discarding = [(name, words) for command, name, words in git_commands(line) if discards_work(name, words, is_commit)]
+    if not discarding:
+        return
+    name, words = discarding[0]
+    try:
+        if name == "stash" and words[:1] in (["drop"], ["clear"]):
+            names = save_stashes()
+            told = f"Your stashes are saved first, as {', '.join(names)}." if names else None
+        else:
+            saved = save_work()
+            told = (f"Uncommitted work is saved first, as {saved[0]}: {', '.join(saved[1])}. Check that only what was "
+                    f"meant to go is gone." if saved else None)
+    except (subprocess.CalledProcessError, OSError, ValueError) as error:
+        detail = getattr(error, "stderr", None) or str(error).encode()
+        block(f"The uncommitted work this throws away could not be saved, so it must not run: "
+              f"{detail.decode('utf-8', 'replace').strip()}")
+    if told is not None:
+        told += f" To get files back: python -I tools/hooks/claude_hooks.py bring-back <save> [file ...]"
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": told}}))
+
+
 # Every path that differs from the last commit, new files included.
 def uncommitted_paths():
     return (git("-c", "core.quotepath=off", "diff", "HEAD", "--name-only").splitlines() +
@@ -300,9 +665,9 @@ def uncommitted_paths():
 
 # The branch's own commits since it left main, newest first, as (message, changed paths). Merges are left out, and
 # only the first parent followed, so what another branch brought does not count as this one's.
-def branch_commits():
+def branch_commits(branch):
     log = git("-c", "core.quotepath=off", "log", "--first-parent", "--no-merges", "--name-only",
-              "--format=%x01%B%x02", "main..HEAD")
+              "--format=%x01%B%x02", f"main..{branch}")
     commits = []
     for entry in log.split("\x01")[1:]:
         message, _, paths = entry.partition("\x02")
@@ -312,11 +677,11 @@ def branch_commits():
 
 # The tests-first check on these code files, at an edit (command None) or before a commit. Git is asked each time and
 # nothing is saved, so switching branches, stashing or undoing a test is always seen. A deleted test does not count.
-def check_tests_first(code, uncommitted, command=None):
+# `branch` is where the commit lands; one the line makes starts from the commits there are now.
+def check_tests_first(code, uncommitted, branch, command=None):
     if not code or is_merging():
         return None
-    branch = current_branch()
-    commits = branch_commits()
+    commits = branch_commits(branch if is_commit(branch) else "HEAD")
     messages = [message for message, _ in commits]
     reason = git("config", "--get", f"branch.{branch}.noNewTests")
     changed = [path for path in uncommitted + changed_since_code_commit(commits) if (REPO_ROOT / path).is_file()]
@@ -347,23 +712,34 @@ def docs_at_head():
     return docs
 
 
-# The commands check: blocks forbidden flags and code commits on main, asks before costly runs; before a commit,
-# reminds of facts gone from every doc (never blocks: a number retuned on purpose vanishes too).
+# The git part of the commands check: why the line must not run, or None.
+def git_problem(line, names):
+    if not names & (COMMITS | {"merge", "push"}):
+        return None
+    branch, merging, branches, changed = current_branch(), is_merging(), local_branches(), uncommitted_paths()
+    problem = main_branch_problem(line, branch, merging, branches) or uncommitted_problem(line, changed)
+    if problem is not None or "commit" not in names:
+        return problem
+    possible = next(on for _, name, _, on in git_commands_on_branches(line, branch, branches) if name == "commit")
+    commits_on = branch if branch in possible else min(possible)
+    return check_tests_first([path for path in changed if is_tested_code(path)], changed, commits_on, line)
+
+
+# The commands check: refuses what must not run, saves work about to be thrown away, asks before costly runs; before a
+# commit, reminds of facts gone from every doc (never blocks: a number retuned on purpose vanishes too).
 def check_commands(event):
-    command = event.get("tool_input", {}).get("command", "")
-    problem = forbidden_flags(command)
-    if problem is None and (GIT_COMMIT.search(command) or GIT_MERGE.search(command)):
-        changed = uncommitted_paths()
-        problem = main_branch_problem(command, current_branch(), is_merging(), changed)
-        if problem is None and GIT_COMMIT.search(command):
-            problem = check_tests_first([path for path in changed if is_tested_code(path)], changed, command)
+    line = event.get("tool_input", {}).get("command", "")
+    names = {name for _, name, _ in git_commands(line)}
+    problem = (forbidden_flags(line) or sed_in_place(line) or discarding_problem(line, is_commit) or
+               git_problem(line, names))
     if problem is not None:
         block(problem)
-    question = costly_run(command)
+    save_before_discarding(line)
+    question = costly_run(line)
     if question is not None:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
                                                  "permissionDecisionReason": question}}))
-    elif GIT_COMMIT.search(command):
+    elif "commit" in names:
         reminder = vanished_reminder(vanished_facts(docs_at_head(), docs_now()))
         if reminder is not None:
             print(json.dumps({"systemMessage": reminder,
@@ -387,7 +763,7 @@ def check_edit(event):
         return
     if not is_tested_code(path):
         return
-    problem = check_tests_first([path], uncommitted_paths())
+    problem = check_tests_first([path], uncommitted_paths(), current_branch())
     if problem is not None:
         block(problem)
 
@@ -421,5 +797,8 @@ CHECKS = {"commands": check_commands, "makefile": check_makefile, "tests-first":
           "line-endings": check_line_endings, "games": check_games}
 
 if __name__ == "__main__":
-    # utf-8-sig: a PowerShell pipe puts a byte-order mark first.
-    CHECKS[sys.argv[1]](json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}"))
+    if sys.argv[1] == "bring-back":
+        bring_back(sys.argv[2:])
+    else:
+        # utf-8-sig: a PowerShell pipe puts a byte-order mark first.
+        CHECKS[sys.argv[1]](json.loads(sys.stdin.buffer.read().decode("utf-8-sig") or "{}"))
