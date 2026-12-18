@@ -10,6 +10,8 @@ Every doc, one line each. A doc missing here fails the docs test.
 | `ROADMAP.md` | Planned and done work by phase; the current phase; work order |
 | `docs/LAYOUT.md` | `src/` folders and their layers |
 | `docs/BUILDLOG.md` | Why things were built, what was tried and measured: the index of its parts in `docs/buildlog/`, by phase |
+| `docs/MISTAKES.md` | Mistakes in Claude's work that only remembering prevents, counted; a fix proposed at 3 |
+| `docs/MISTAKES_FIXED.md` | Those a hook, a test or a tool now stops |
 | `docs/ENGINE_GUIDE.md` | Prose guide for learning the engine (for a reader with a physics background): the index of its chapters in `docs/guide/` |
 | `tests/golden/README.md` | Golden reference images: layout per GPU and game |
 | `assets/stars/README.md` | The star catalogue's source |

@@ -14,4 +14,5 @@ Homes and budgets: `.claude/rules/docs.md`. Shrinking: `compact-docs` skill.
 5. **The guide (`docs/ENGINE_GUIDE.md` and its chapters in `docs/guide/`):** update the chapters the phase touched, add one for a new system (prose for a learner with a physics background); update the index's Covers line.
 6. **`README.md`:** features, controls and layout current; within its budget.
 7. **Memory:** project rules out of memory (they live in `CLAUDE.md`, rules or skills); duplicates merged; stale entries deleted.
-8. Run the suite (`powershell -File tools/visible_tests.ps1`): the docs test checks budgets, paths, duplicates and the index.
+8. **Mistakes:** each row of `docs/MISTAKES.md` still can happen (else it moves to the fixed file); each at 3 or past its last answer is asked about.
+9. Run the suite (`powershell -File tools/visible_tests.ps1`): the docs test checks budgets, paths, duplicates and the index.

@@ -54,6 +54,7 @@ Makefile, flags, dependencies, packaging: `docs/architecture/build.md`.
 
 - **Where each fact goes, how docs are written, budgets:** `.claude/rules/docs.md` (loads with any `.md`). Over budget: `compact-docs` skill. **Never lose meaning.**
 - Each feature branch: its `ROADMAP.md` line ticked, its build log entry, its architecture section rewritten, and `README.md` if players see it. End of a phase: `docs-review` skill.
+- **A mistake that got past its step goes in `docs/MISTAKES.md`,** or raises its count there; at 3, propose a fix. The rules are at its top.
 - **A rule, not a memory:** before saving a memory, ask whether it could be a rule instead (this file, a rule in `.claude/rules/`, a skill, or a hook if a script can check it). If so, write it there. Memory keeps only dated reminders and private facts that can't go in the public repo.
 
 ## Working with the user

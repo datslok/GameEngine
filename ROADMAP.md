@@ -463,7 +463,7 @@ A fourth game (`--game forest`): a jungle valley kilometres across with mist, sa
 The rules, skills, hooks and checks of the user's language project, which started from ours and grew past them, adapted to the engine. What was chosen and left out: `docs/buildlog/tools-2.md`.
 
 - [x] Rules and skills: planning, merging, sessions, compacting; memory notes made rules; the docs rules apart (`workflow-skills`)
-- [ ] The mistakes record: what can still go wrong, counted, a fix proposed at 3; what something stops, apart
+- [x] The mistakes record: what can still go wrong, counted, a fix proposed at 3; what something stops, apart (`mistakes-record`)
 - [ ] The docs check in Python, before every commit, with a check for personal details; the C++ one deleted
 - [ ] Hooks
   - [ ] Code refused until the branch has changed a test, checked at the edit; an exception gives its reason
