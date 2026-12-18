@@ -467,8 +467,8 @@ The rules, skills, hooks and checks of the user's language project, which starte
 - [x] The docs check in Python, before every commit, with a check for personal details; the C++ one deleted (`docs-check-python`)
 - [ ] One window shows everything slow that runs, a progress bar a job
   - [x] The starter and the window; Python tests and planted bugs counted (`progress-window`)
-  - [ ] After CMake: builds, the C++ tests and the suite in it
-  - [ ] After CMake, refused: background commands, builds and tests not run through the starter, or at normal priority
+  - [x] Builds, the C++ tests and the suite in it, at low priority (`window-builds`)
+  - [ ] Refused: background commands, builds and tests not run through the starter
 - [ ] Hooks
   - [x] Code refused until a test has changed since the last code commit; an exception gives its reason (`tests-first-hook`)
   - [x] Refused: `sed -i`, merging or pushing uncommitted files, any commit on `main` (`refused-commands`)

@@ -131,3 +131,9 @@
   - **Found on the way:** the cluster culling GPU test's shader had not compiled since `vsm-terrain-bounds`, as only `make gputest` builds those shaders and it was never run after. CMake builds them with `gputests`.
   - **Planted bugs caught:** 15 of 15 in the comparing script, one only by an error at first; 3 of 3 in the docs check, which now reads the CMake files' names too.
   - **The switch:** all 22 calls tried of make's names, with and without `GAME`, run the same programs as before (`make -n`, old makefile against new). The comparing script was deleted with the old makefile, its work done.
+- `window-builds` (Dec 18 2026): builds, the C++ tests and the suite in the progress window; how it works: `docs/architecture/progress-window.md`.
+  - **Ninja tells its own progress,** through `NINJA_STATUS`, where Caracal reads its output with regular expressions and counts every step the same. In a toy build of one 3 s step and three of 0.3 s, Ninja's `%P` said 75% after the long one, the count 25%.
+  - **The C++ bar deleted:** its weighing by last run's times was the starter's a second time. `make test` typed by hand now prints counted lines, with no time left.
+  - **The slow and parked tests** are lists like the routine ones, so they have a bar too.
+  - **The window waits 3 s:** one changed file takes about that, and a window at each would be in the way.
+  - **Planted bugs caught: 21 of 21,** one not at first: under the starter, the test passed by the outer starter's variables. Running them found that `build/tests.exe`, a relative path with forward slashes, could not be started.

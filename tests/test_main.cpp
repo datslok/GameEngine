@@ -1,6 +1,6 @@
 #include <algorithm>
 #include <chrono>
-#include <fstream>
+#include <cstddef>
 #include <iterator>
 #include <string>
 #include <iomanip>
@@ -254,6 +254,11 @@ void testLightFalloff();
 void testClusters();
 void testComputeDispatch();
 
+struct NamedTest {
+    const char* name;
+    void (*run)();
+};
+
 /*
 * The slow tests, run only with --slow (make test-slow):
 * - vertex block descent and its coarse levels, opt-in solvers parked until phase 10 needs them, whose tests settle
@@ -261,61 +266,44 @@ void testComputeDispatch();
 * - the golden views' scenes, built and checked to hold still and repeat (about 70 s). The golden skill runs them before
 *   a golden run.
 */
-void runSlowTests() {
-    testClothHierarchy();
-    testClothBlockDescent();
-    testGoldenViewScenes();
-}
+const std::vector<NamedTest> slowTests{
+    {"testClothHierarchy", testClothHierarchy},
+    {"testClothBlockDescent", testClothBlockDescent},
+    {"testGoldenViewScenes", testGoldenViewScenes},
+};
 
 /*
 * Tests of work on hold (ROADMAP phases 7 and 16): the light probes and the cloth, left out of make test until that work
 * resumes, for a quicker routine run. make test-parked runs them; they may break meanwhile, which is fine until then.
 */
-void runParkedTests() {
-    testDdgi();
-    testDdgiSampling();
-    testProbeRelocation();
-    testProbeCascades();
-    testClothLab();
-    testClothLabDress();
-    testCloth();
-    testClothSolver();
-    testClothGrab();
-    testClothBending();
-    testClothCollision();
-    testClothParallel();
-    testClothYardstick();
-    testClothSelfCollision();
-    testClothGpu();
-    testClothTiming();
-    testClothTethers();
-    testClothSeams();
-    testClothPattern();
-    testSignedDistanceField();
-    testClothFieldCollision();
-    testGpuClothEngine();
-}
+const std::vector<NamedTest> parkedTests{
+    {"testDdgi", testDdgi},
+    {"testDdgiSampling", testDdgiSampling},
+    {"testProbeRelocation", testProbeRelocation},
+    {"testProbeCascades", testProbeCascades},
+    {"testClothLab", testClothLab},
+    {"testClothLabDress", testClothLabDress},
+    {"testCloth", testCloth},
+    {"testClothSolver", testClothSolver},
+    {"testClothGrab", testClothGrab},
+    {"testClothBending", testClothBending},
+    {"testClothCollision", testClothCollision},
+    {"testClothParallel", testClothParallel},
+    {"testClothYardstick", testClothYardstick},
+    {"testClothSelfCollision", testClothSelfCollision},
+    {"testClothGpu", testClothGpu},
+    {"testClothTiming", testClothTiming},
+    {"testClothTethers", testClothTethers},
+    {"testClothSeams", testClothSeams},
+    {"testClothPattern", testClothPattern},
+    {"testSignedDistanceField", testSignedDistanceField},
+    {"testClothFieldCollision", testClothFieldCollision},
+    {"testGpuClothEngine", testGpuClothEngine},
+};
 
 namespace {
-    // Each routine test's wall time, for --times: which tests make the run slow.
+    // Each test's wall time, for --times: which tests make the run slow.
     std::vector<std::pair<double, const char*>> testTimes;
-
-    struct RoutineTest {
-        const char* name;
-        void (*run)();
-    };
-
-    // Last run's times, beside tests.exe (program its path), so the progress bar knows how long each test takes.
-    std::string timesPath(const char* program) {
-        const std::string path{program};
-        const std::size_t slash = path.find_last_of("/\\");
-        return (slash == std::string::npos ? std::string{} : path.substr(0, slash + 1)) + "test_times.txt";
-    }
-
-    std::string readFile(const std::string& path) {
-        std::ifstream file{path, std::ios::binary};
-        return std::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
-    }
 
     // The slowest tests first, with their share of the whole run.
     void printTestTimes(std::size_t shown) {
@@ -336,7 +324,7 @@ namespace {
 }
 
 // Every routine test, run in this order (make test).
-const RoutineTest routineTests[] = {
+const std::vector<NamedTest> routineTests{
     {"testPixelBuffer", testPixelBuffer},
     {"testRasterizer", testRasterizer},
     {"testFilledTriangle", testFilledTriangle},
@@ -557,59 +545,42 @@ const RoutineTest routineTests[] = {
 };
 
 namespace {
-    // Every routine test in order, with the progress bar (test_progress.h), its time kept for --times and for the next run's bar.
-    void runRoutineTests(const char* program) {
+    // Runs the tests in order, saying which one runs (test_progress.h), each one's time kept for --times.
+    void runTests(const std::vector<NamedTest>& tests) {
         std::vector<std::string> names;
 
-        for (const RoutineTest& test : routineTests) {
+        for (const NamedTest& test : tests) {
             names.emplace_back(test.name);
         }
 
-        const std::string path = timesPath(program);
-        const std::vector<double> expected = expectedTestSeconds(names, parseTestTimes(readFile(path)));
-        ProgressState state;
-        state.total = names.size();
+        const TestProgress progress{std::cout, std::move(names), startedByStarter()};
 
-        for (const double seconds : expected) {
-            state.expectedTotal += seconds;
-        }
-
-        ConsoleProgress progress;
-        const auto runStart = std::chrono::steady_clock::now();
-
-        for (std::size_t index = 0; index < names.size(); ++index) {
-            state.current = names[index];
-            state.elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - runStart).count();
-            progress.show(state);
-
+        for (std::size_t index = 0; index < tests.size(); ++index) {
+            progress.start(index);
             const auto start = std::chrono::steady_clock::now();
-            routineTests[index].run();
-            testTimes.emplace_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), routineTests[index].name);
-            ++state.done;
-            state.expectedDone += expected[index];
+            tests[index].run();
+            testTimes.emplace_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(), tests[index].name);
         }
-
-        state.elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - runStart).count();
-        progress.finish(state);
-        std::ofstream{path, std::ios::binary} << formatTestTimes(testTimes);
     }
 }
 
 int main(int argumentCount, char** arguments) {
     if (argumentCount > 1 && std::string_view{arguments[1]} == "--slow") {
-        runSlowTests();
+        runTests(slowTests);
         std::cout << "All slow tests passed!\n";
         return 0;
     }
 
     if (argumentCount > 1 && std::string_view{arguments[1]} == "--parked") {
-        runParkedTests();
+        runTests(parkedTests);
         std::cout << "All parked tests passed!\n";
         return 0;
     }
 
     // --only <name>...: just those routine tests, for watching a planted bug fire (the add-test skill) without the suite.
     if (argumentCount > 2 && std::string_view{arguments[1]} == "--only") {
+        std::vector<NamedTest> chosen;
+
         for (int argument = 2; argument < argumentCount; ++argument) {
             const auto found = std::find_if(std::begin(routineTests), std::end(routineTests), [&](const auto& test) {
                 return std::string_view{test.name} == arguments[argument];
@@ -620,14 +591,16 @@ int main(int argumentCount, char** arguments) {
                 return 1;
             }
 
-            found->run();
+            chosen.push_back(*found);
         }
+
+        runTests(chosen);
 
         std::cout << "Those tests passed!\n";
         return 0;
     }
 
-    runRoutineTests(arguments[0]);
+    runTests(routineTests);
 
     if (argumentCount > 1 && std::string_view{arguments[1]} == "--times") {
         printTestTimes(30);
