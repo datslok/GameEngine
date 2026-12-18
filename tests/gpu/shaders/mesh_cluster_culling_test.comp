@@ -122,7 +122,7 @@ void main() {
         cluster.level = 0u;
         cluster.bones = uvec2(0xFFFFFFFFu);
         cluster.moreBones = uvec2(0xFFFFFFFFu);
-        cluster.unused = uvec2(0u);
+        cluster.footprint = uvec2(0u);
 
         InstanceData instance;
         instance.model = mat4(testInput(3), testInput(4), testInput(5), testInput(6));
