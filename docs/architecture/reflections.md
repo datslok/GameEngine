@@ -22,7 +22,7 @@ The main pass adds a **stand-in** for each pixel's reflection: the light probes'
 
 ## When it runs
 
-`VulkanRenderer::drawScene` (`render/vulkan/vulkan_renderer_draw_scene.cpp`):
+`VulkanRenderer::drawScene` (all in `render/vulkan/vulkan_renderer.cpp`):
 
 - `screenReflections` = anti-aliasing on and `ReflectionSettings::enabled`: reflections read last frame's smoothed picture and the main pass's surfaces.
 - Ray-traced (`reflections_rays.comp`) when `tracesRays` (the master switch, `ray-tracing.md`), `rayTraced`, and the GPU has ray queries (`VulkanReflections::tracesRays`).
