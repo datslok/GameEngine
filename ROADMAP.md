@@ -487,9 +487,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] The longest tests share what they build: one valley, one set of loaded files (`tests-share-builds`, `test-lanes.md`)
   - [x] A smaller valley for the forest tests: fewer palm variants, smaller tree cards (`smaller-test-valley`)
   - [x] A faster linker (`lld`) for every build (`lld-linker`, `build.md`)
-  - [ ] The files slowest to compile split up, their code moved and not changed
-    - [x] `vulkan_renderer.cpp`: a file a job (`split-renderer`, `src/render/vulkan/CLAUDE.md`)
-    - [ ] `forest_game.cpp`: ground and shapes, trees, planting, running, settings, twigs
+  - [ ] The files slowest to compile split up (`vulkan_renderer.cpp`): tried by compile time and undone (`tools-3.md`, `split-renderer`); on hold
 - [ ] The suite runs the Python tests too, and only the docs check when only docs changed
 - [ ] Decide: LF line endings everywhere, in place of CRLF
 
@@ -597,7 +595,7 @@ Added Nov 27 2026, the first review of the code since phase 0: code a human read
 - [ ] One small folder (`math/` or `physics/`) reviewed and fixed first, read by the user to agree on taste
 - [ ] The rest folder by folder from the lowest layer up to `render/` and `games/`, a branch each
 - [ ] The tests and shaders reviewed the same way
-- [ ] The largest classes split into one system each: `VulkanRenderer` (with `drawScene`, 1306 lines), `ForestGame`, and files past ~1000 lines
+- [ ] The largest files split into one system each: `vulkan_renderer.cpp`, `forest_game.cpp` and others past ~1000 lines
 - [ ] New code kept to the standard: the format check in the suite, a readability pass before each merge
 
 **Milestone:** every folder reviewed against the checklist, the format check passing in the routine suite, and the user able to follow a file from any folder without help.
