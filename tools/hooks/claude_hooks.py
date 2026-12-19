@@ -91,7 +91,7 @@ ASKS_COMPILER = re.compile(r"--version|--help.*|-###|-dump.+|-print-.+")
 
 # The engine's test programs, the Python files that run tests, and make's names that start the game.
 TEST_PROGRAMS = {"tests", "gputests"}
-PYTHON_TESTS = re.compile(r"(^|[/\\])(python_tests|plant_bugs|test_\w+)\.py$")
+PYTHON_TESTS = re.compile(r"(^|[/\\])(python_tests|cpp_tests|plant_bugs|test_\w+)\.py$")
 STARTS_GAME = {"run", "run-release"}
 
 # What shows in the progress window: its starter, and the suite's script, which uses it.
