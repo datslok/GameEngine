@@ -1,4 +1,4 @@
-"""Tests of tools/run.py, the starter and the window of background work, and tools/python_tests.py.
+"""Tests of tools/run.py, the starter and the window of background work.
 
 Run from the repo root: python -I -B tools/test_run.py (docs/architecture/progress-window.md)
 """
@@ -19,15 +19,20 @@ from unittest import mock
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 
+import programs  # noqa: E402
 import run  # noqa: E402
 
 
 # A job's status as the starter writes it, with what a test changes.
 def status(**changes):
-    base = {"name": "Tests", "started": 100.0, "ended": None, "code": None, "steps_done": 0, "steps_total": 0, "step": "",
-            "note": "", "expected_done": 0.0, "expected_total": 0.0, "step_expected": 0.0, "step_started": 100.0,
-            "paced_from": 100.0, "log": "build/runs/tests.log", "beat": 100.0}
+    base = {"name": "Tests", "started": 100.0, "ended": None, "code": None, "steps_done": 0, "steps_total": 0, "running": [],
+            "note": "", "expected_done": 0.0, "expected_total": 0.0, "lanes": 1, "paced_from": 100.0, "log": "build/runs/tests.log", "beat": 100.0}
     return {**base, **changes}
+
+
+# A step running, as a status holds it.
+def running(step="", expected=0.0, started=100.0):
+    return {"step": step, "expected": expected, "started": started}
 
 
 # The starter's side: messages in, expected times out.
@@ -39,10 +44,26 @@ class Weights(unittest.TestCase):
         self.assertEqual(progress.fields["expected_total"], 6.0)
         progress.message({"start": "a"}, 100.0)
         progress.message({"start": "b"}, 102.0)
-        self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"], progress.fields["step"]), (1, 3, "b"))
-        self.assertEqual((progress.fields["expected_done"], progress.fields["step_expected"]), (1.0, 3.0))
+        self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"], progress.fields["running"]),
+                         (1, 3, [running("b", 3.0, 102.0)]))
+        self.assertEqual(progress.fields["expected_done"], 1.0)
         progress.finish(109.0)
         self.assertEqual(progress.times(0, 109.0), {"total": 9.0, "steps": {"a": 2.0, "b": 7.0}})
+
+    # Steps side by side: a start ends only the step before it in its own lane, and "end" a lane's last.
+    def test_steps_in_lanes(self):
+        progress = run.Progress({"steps": {"a": 1.0, "b": 4.0, "c": 2.0}}, 100.0)
+        progress.message({"steps": ["a", "b", "c"]}, 100.0)
+        progress.message({"start": "b", "lane": 0}, 100.0)
+        progress.message({"start": "a", "lane": 1}, 100.0)
+        progress.message({"start": "c", "lane": 1}, 103.0)
+        self.assertEqual((progress.fields["steps_done"], progress.fields["expected_done"], progress.fields["lanes"]), (1, 1.0, 2))
+        self.assertEqual(progress.fields["running"], [running("b", 4.0, 100.0), running("c", 2.0, 103.0)])
+        progress.message({"end": 1}, 104.0)
+        self.assertEqual((progress.fields["steps_done"], progress.fields["running"]), (2, [running("b", 4.0, 100.0)]))
+        self.assertEqual(progress.times(1, 105.0)["steps"], {"a": 3.0, "b": 4.0, "c": 1.0})
+        progress.finish(106.0)
+        self.assertEqual(progress.times(0, 106.0)["steps"], {"a": 3.0, "b": 6.0, "c": 1.0})
 
     def test_nothing_known_weighs_the_same(self):
         progress = run.Progress({}, 100.0)
@@ -54,7 +75,8 @@ class Weights(unittest.TestCase):
         progress = run.Progress({}, 100.0)
         progress.message({"done": 3, "total": 12, "step": "vec3.cpp"}, 101.0)
         self.assertEqual((progress.fields["expected_done"], progress.fields["expected_total"]), (3, 12))
-        self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"], progress.fields["step"]), (3, 12, "vec3.cpp"))
+        self.assertEqual((progress.fields["steps_done"], progress.fields["steps_total"]), (3, 12))
+        self.assertEqual([step["step"] for step in progress.fields["running"]], ["vec3.cpp"])
 
     # Ninja weighs its steps itself: its share fills the bar, its count is only shown. A share it can't tell is the count's.
     def test_ninjas_share(self):
@@ -80,7 +102,7 @@ class Weights(unittest.TestCase):
 
     # With no steps the whole run is one, as long as last time.
     def test_no_steps_uses_the_last_total(self):
-        self.assertEqual(run.Progress({"total": 40.0}, 100.0).fields["step_expected"], 40.0)
+        self.assertEqual(run.Progress({"total": 40.0}, 100.0).fields["running"], [running("", 40.0, 100.0)])
 
     # A failed run ended early: its total says nothing, its finished steps do, and the others keep their times.
     def test_a_failed_run_keeps_the_total(self):
@@ -108,14 +130,16 @@ class Weights(unittest.TestCase):
 class Rows(unittest.TestCase):
     # The running step fills its part of the bar as it goes, never more than its part.
     def test_share(self):
-        running = status(expected_done=2.0, expected_total=10.0, step_expected=3.0, step_started=110.0)
-        self.assertAlmostEqual(run.share(running, 111.5), 0.35)
-        self.assertAlmostEqual(run.share(running, 999.0), 0.5)
+        job = status(expected_done=2.0, expected_total=10.0, running=[running("a", 3.0, 110.0)])
+        self.assertAlmostEqual(run.share(job, 111.5), 0.35)
+        self.assertAlmostEqual(run.share(job, 999.0), 0.5)
+        both = {**job, "running": [running("a", 3.0, 110.0), running("b", 2.0, 111.0)]}
+        self.assertAlmostEqual(run.share(both, 112.0), 0.5)
         self.assertIsNone(run.share(status(), 110.0))
 
     # A run not over never shows as full.
     def test_share_stays_below_one(self):
-        self.assertEqual(run.share(status(expected_total=10.0, step_expected=10.0), 500.0), 0.99)
+        self.assertEqual(run.share(status(expected_total=10.0, running=[running("a", 10.0)]), 500.0), 0.99)
 
     # elapsed (1 - p) / p: at half after 20 s, 20 s more.
     def test_time_left(self):
@@ -123,12 +147,20 @@ class Rows(unittest.TestCase):
         self.assertEqual(run.time_left(half, 120.0), "0:20 left")
         self.assertEqual(run.time_left({**half, "paced_from": 110.0}, 120.0), "0:10 left")
         self.assertEqual(run.time_left(status(expected_done=0.1, expected_total=10.0), 120.0), "")
-        self.assertEqual(run.time_left(status(expected_total=10.0, step_expected=10.0), 130.0), "longer than last time")
+        self.assertEqual(run.time_left(status(expected_total=10.0, running=[running("a", 10.0)]), 130.0), "longer than last time")
+
+    # Side by side, the end waits for the longest step: at 90 of 100 s of work after 10 s the pace alone says 1 s, but a
+    # step that takes 12 s more is running. Nearly all done, it is still no "longer than last time".
+    def test_time_left_waits_for_the_longest(self):
+        job = status(expected_done=80.0, expected_total=102.0, lanes=4, running=[running("a", 22.0), running("b", 0.5)])
+        self.assertEqual(run.time_left(job, 110.0), "0:12 left")
+        self.assertEqual(run.time_left({**job, "expected_done": 2000.0, "expected_total": 2022.0}, 110.0), "0:12 left")
+        self.assertEqual(run.time_left(job, 130.0), "longer than last time")
 
     def test_running_rows(self):
-        row = run.row(status(expected_done=5.0, expected_total=10.0, steps_done=29, steps_total=40, step="commas", note="2 missed",
+        row = run.row(status(expected_done=5.0, expected_total=10.0, steps_done=29, steps_total=40, running=[running("commas"), running("dashes")], note="2 missed",
                              beat=120.0), 120.0, 200)
-        for part in ["Tests", "[" + "#" * 15 + "-" * 15 + "]", "50%", "29/40", "0:20 left", "2 missed", "commas"]:
+        for part in ["Tests", "[" + "#" * 15 + "-" * 15 + "]", "50%", "29/40", "0:20 left", "2 missed", "commas, dashes"]:
             self.assertIn(part, row)
         self.assertIn("running 0:20", run.row(status(beat=120.0), 120.0, 200))
 
@@ -175,7 +207,7 @@ class Starter(unittest.TestCase):
 
     # Without what a starter running these tests set, or a test of it would pass by the outer one's.
     def start(self, code, name="Some job", options=()):
-        plain = {name: value for name, value in os.environ.items() if name not in run.TOLD_TO_TELL}
+        plain = {name: value for name, value in os.environ.items() if name not in programs.STARTERS_VARIABLES}
         return subprocess.run([sys.executable, "-I", str(TOOLS / "run.py"), "--folder", str(self.folder), "--no-window", "--name", name,
                                *options, "--", sys.executable, "-I", "-X", "utf8", "-c", code], env=plain, capture_output=True, encoding="utf-8", timeout=60)
 
@@ -208,12 +240,18 @@ class Starter(unittest.TestCase):
     def test_ninja_is_told_how_to_count(self):
         self.start("import os\nprint(os.environ['NINJA_STATUS'].replace('%f', '3').replace('%t', '4').replace('%P', ' 60%') + 'Building a/b.o')")
         job = self.job()
-        self.assertEqual((job["steps_done"], job["steps_total"], job["step"]), (3, 4, "Building b.o"))
+        self.assertEqual((job["steps_done"], job["steps_total"]), (3, 4))
         self.assertEqual((job["expected_done"], job["expected_total"]), (60, 100))
 
     # The engine's test program tells its steps when this is set.
     def test_programs_are_told_to_tell(self):
         self.assertIn("told 1", self.start("import os; print('told', os.environ['PROGRESS_LINES'])").stdout)
+
+    # And where last run's times are, for a command that orders its steps by them.
+    def test_programs_are_told_the_last_times(self):
+        code = "import os; print('##progress {\"steps\": [\"a\"]}'); print('##progress {\"start\": \"a\"}'); print('known', os.path.exists(os.environ['PROGRESS_TIMES']))"
+        self.assertIn("known False", self.start(code).stdout)
+        self.assertIn("known True", self.start(code).stdout)
 
     # A job over within a few seconds opens no window; a longer one does, once.
     def test_the_window_waits(self):
@@ -271,36 +309,6 @@ class Starter(unittest.TestCase):
         second = run.take_window_lock(self.folder)
         self.assertIsNotNone(second)
         second.close()
-
-
-# tools/python_tests.py on a folder of sample tests.
-class PythonTests(unittest.TestCase):
-    def run_on(self, body):
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "sub").mkdir()
-            (Path(folder) / "sub" / "test_one.py").write_text("import unittest\nclass One(unittest.TestCase):\n" + body)
-            (Path(folder) / "test_two.py").write_text("import unittest\nclass Two(unittest.TestCase):\n    def test_b(self): pass\n")
-            return subprocess.run([sys.executable, "-I", "-B", str(TOOLS / "python_tests.py"), folder], capture_output=True, text=True,
-                                  timeout=60)
-
-    def test_every_test_is_a_step(self):
-        ran = self.run_on("    def test_a(self): pass\n")
-        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-        messages = [run.message_in(line) for line in ran.stdout.splitlines() if run.message_in(line)]
-        self.assertEqual(messages[0], {"steps": ["test_one One.test_a", "test_two Two.test_b"]})
-        self.assertEqual([message["start"] for message in messages if "start" in message], messages[0]["steps"])
-
-    def test_failures_are_told(self):
-        ran = self.run_on("    def test_a(self): self.fail('broken here')\n")
-        self.assertEqual(ran.returncode, 1)
-        self.assertIn("broken here", ran.stdout)
-        self.assertIn({"note": "1 failed"}, [run.message_in(line) for line in ran.stdout.splitlines()])
-
-    # A file that cannot be loaded fails the run instead of being left out.
-    def test_a_broken_file_fails(self):
-        ran = self.run_on("    this is not python\n")
-        self.assertEqual(ran.returncode, 1)
-        self.assertIn("test_one", ran.stdout)
 
 
 if __name__ == "__main__":

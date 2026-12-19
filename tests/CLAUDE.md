@@ -9,7 +9,7 @@
 
 | List | Holds | Run |
 |---|---|---|
-| `routineTests` | Everything else | `tools/visible_tests.ps1` (release; `-Build debug`); `--times` lists the 30 slowest; `tests.exe --only <name>...` runs just those (seeing a planted bug fire) |
+| `routineTests` | Everything else | `tools/visible_tests.ps1` (release; `-Build debug`), side by side (`docs/architecture/test-lanes.md`); `--times` runs them one by one and lists the 30 slowest; `tests.exe --only <name>...` runs just those (seeing a planted bug fire) |
 | `slowTests` | Many seconds, guarding things rarely changed: cloth solvers, the golden views' scenes | `make test-slow`, only when asked or before a golden run |
 | `parkedTests` | Work on hold: light probes, cloth, signed distance field | Never; fixed when that work resumes |
 
@@ -29,4 +29,4 @@
 
 ## Known issue
 
-The glTF tests use a fixed temp folder and throw if it exists; a failed assert leaves it behind. Delete `game_engine_gltf_*` in the system temp folder.
+The glTF tests use a fixed temp folder and throw if it exists; a failed assert leaves it behind when run by `--only` (the suite gives each lane its own). Delete `game_engine_gltf_*` in the system temp folder.

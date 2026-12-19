@@ -57,7 +57,7 @@ No file of the repo is changed, so a killed run leaves no bug behind.
 
 ## Side by side
 
-- Bugs run at once, with never more programs started than the PC has threads.
+- Bugs run at once (`tools/programs.py`), with never more programs started than the PC has threads.
 - Each has its own temp folder (`TEMP`), as some tests use fixed names there.
 - A bug in a Python tool gets a copy of `tools/` and of the files in the repo's root, and its tests run there.
 - The folders are in the system's temp folder and go after each bug. What a killed run left goes with the next run a day later.

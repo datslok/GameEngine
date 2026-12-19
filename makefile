@@ -55,8 +55,9 @@ run: all
 tests: $(CONFIGURED)
 	$(BUILD_TARGETS) tests
 
+# Side by side.
 test: tests
-	./$(PROGRAMS)/tests.exe
+	python -I -B tools/cpp_tests.py $(PROGRAMS)/tests.exe
 
 # The slow tests (tests/test_main.cpp, slowTests): vertex block descent and its coarse levels, left out of make test.
 test-slow: tests

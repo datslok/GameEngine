@@ -153,3 +153,10 @@
   - **Measured:** the hook tests 33.6 s before, 27.1 s after, one run each; the rest is the hook itself started and asking git. All the Python tests went from 63.9 s to 51.2 s, more than the hook tests alone explain, so part of that is chance.
   - **Worth less side by side:** in a trial with eight tests at once, 9.1 s for all the Python tests against 10.0 without it.
   - **Planted bugs caught: 4 of 4,** one first replaced, as it only crashed the test.
+- `tests-side-by-side` (Dec 19 2026): the C++ suite and the Python tests in lanes; how it works: `docs/architecture/test-lanes.md`.
+  - **Measured** (8 cores, 16 threads): the C++ suite 71 s before, 25.5 s after in release, all of it `testForest`, and 133 s in debug; the Python tests 51.2 s before, 9.4 s after.
+  - **Lanes, tried first with a throwaway script:** C++ 24.3 s with 4, 23.3 with 6, 26.6 with 8, 27.5 with 16; Python 15.3 s with 4, 9.1 with 8, 8.3 with 16. With 12, `testDemoGame` took 23 s instead of 12.
+  - **What others do:** [cargo-nextest](https://nexte.st/docs/design/why-process-per-test/) runs a process a test; [gtest-parallel](https://chromium.googlesource.com/external/github.com/google/gtest-parallel/) too, the slowest first by last run's times, as [CTest](https://cmake.org/cmake/help/v4.0/prop_test/COST.html) does by cost.
+  - **Left out:** threads in one process, where one failed `assert` ends every test; counting a test as the cores it uses, since `testForest` would take 5 of 8 and leave the rest about what 4 lanes do; batching the 178 tests under 0.05 s, as 17 ms each fills time the longest test takes anyway.
+  - **Found by a planted bug:** after an error in a lane, the hung tests' timer kept the run alive for up to ten minutes.
+  - **Planted bugs caught: 38 of 38** in the end. At first 2 were missed, 2 crashed the tests and 2 hung them, which gave three tests more to check.

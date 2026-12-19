@@ -89,7 +89,7 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 - **Forbidden flags** (`forbidden_flags`): refused when given to a program that builds (`BUILDERS`: CMake, Ninja, make and the compilers) or put in a flags variable (`CXXFLAGS=`, `export`, `$env:`), also inside `bash -c` or `powershell -Command`. Naming one in a message, a search or a file's text passes.
   - **In a build file** (`forbidden_flags_in_build_file`): refused outside comments in the makefile, `CMakeLists.txt`, `.cmake` files and `CMakePresets.json` or `CMakeUserPresets.json`, also CMake's bare `NDEBUG`, which defines the macro without `-D`.
   - **Not seen:** a build in a script file, even one the same line writes; the flags CMake adds itself when a build file sets none.
-- **The progress window** (`outside_the_window`): a builder, `tests.exe`, `gputests.exe`, the Python tests' files and `tools/plant_bugs.py` run through `tools/run.py`, whose window shows them and which lowers their priority. The refusal gives the command to run instead.
+- **The progress window** (`outside_the_window`): a builder, `tests.exe`, `gputests.exe`, `tools/cpp_tests.py`, the Python tests' files and `tools/plant_bugs.py` run through `tools/run.py`, whose window shows them and which lowers their priority. The refusal gives the command to run instead.
   - **In the background** (the tool's `run_in_background`) every line needs the starter, the suite's script or `game.exe` in it.
   - **`make run`** is refused also through the starter: the game would get the build's low priority.
   - **Let through:** asking a build tool something (`make -n`, `ninja -t`, `g++ --version`), `cmake` without `--build`, and other repos.

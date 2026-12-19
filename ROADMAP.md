@@ -483,7 +483,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
 - [x] A shared tool plants bugs, side by side, with no real file touched; five verdicts (`plant-tool`, `bug-planting.md`)
 - [ ] Tests and builds as quick as they can be, each step planned by itself
   - [x] The hook tests' git repo built once and copied for each test (`hook-repo-copied`)
-  - [ ] The tests side by side, C++ and Python, the longest first, a temp folder each
+  - [x] The tests side by side, C++ and Python, the longest first, a temp folder each (`tests-side-by-side`, `test-lanes.md`)
   - [ ] The longest tests split up (`testForest`, `testDemoGame`), as the suite can't be quicker than its longest
   - [ ] A faster linker (`lld`) for every build; the user checks that the games play the same
   - [ ] The files slowest to compile split up (`vulkan_renderer.cpp`)

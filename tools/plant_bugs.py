@@ -20,12 +20,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-MSYS2 = Path("C:/msys64")
-BUILD_FOLDER = Path("build/cmake")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-# A bug's tests may take this long and five times what they took without one: side by side everything runs slower.
-LEAST_SECONDS = 30.0
-TIMES_AS_LONG = 5.0
+from programs import LEAST_SECONDS, MSYS2, Programs, build_environment, own_temp, time_limit  # noqa: E402
+
+BUILD_FOLDER = Path("build/cmake")
 
 # The most lines shown of a failure.
 MOST_LINES = 3
@@ -143,36 +142,7 @@ def tests_added_on_branch(root):
     return [test for test in added_tests(diff) if f'"{test}"' in routine]
 
 
-# --- Running programs ---
-
-# Where the compiler and the game's DLLs are: MSYS2 is not on the PC's PATH.
-def build_environment():
-    folders = [str(MSYS2 / "ucrt64/bin"), str(MSYS2 / "usr/bin"), os.environ["PATH"]]
-    # The starter asks Ninja and tests.exe to tell their progress; here it would only be in the way.
-    kept = {name: value for name, value in os.environ.items() if name not in ("NINJA_STATUS", "PROGRESS_LINES")}
-    return {**kept, "PATH": os.pathsep.join(folders)}
-
-
-# Starts programs, never more at once than the PC has threads, however many bugs ask.
-class Programs:
-    def __init__(self):
-        self.slots = threading.Semaphore(os.cpu_count() or 1)
-
-    # A program's exit code (None when it ran too long) and what it wrote. Its output goes to a file: a pipe would stay
-    # open, and be waited for, while a program it started still ran.
-    def run(self, command, folder, environment, seconds=None):
-        with self.slots, tempfile.TemporaryFile() as output:
-            process = subprocess.Popen(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=output,
-                                       stderr=subprocess.STDOUT)
-            try:
-                code = process.wait(seconds)
-            except subprocess.TimeoutExpired:
-                subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True)
-                process.wait()
-                code = None
-            output.seek(0)
-            return code, output.read().decode("utf-8", errors="replace").replace("\r\n", "\n")
-
+# --- Verdicts ---
 
 def lines_with(output, pattern):
     return "\n".join([line.strip() for line in output.splitlines() if re.search(pattern, line)][:MOST_LINES])
@@ -295,13 +265,6 @@ class CppProgram:
 
 # --- Python tools ---
 
-# A temp folder of a run's own, so tests that use fixed names there don't meet.
-def own_temp(folder):
-    temp = folder / "temp"
-    temp.mkdir(exist_ok=True)
-    return {"TEMP": str(temp), "TMP": str(temp)}
-
-
 # Each Python test file with the words after it: the classes or tests to run in it.
 def python_tests(tests):
     runs = []
@@ -367,7 +330,7 @@ class Run:
                 code, output = run_python_tests(self.programs, tests, folder)
             else:
                 code, output = self.cpp.run_tests(tests, folder, built / "tests.exe")
-            self.limits[tests] = self.least_seconds + TIMES_AS_LONG * (time.monotonic() - started)
+            self.limits[tests] = time_limit(time.monotonic() - started, self.least_seconds)
             return None if code == 0 else f"'{' '.join(tests)}' fails without a bug:\n{output[-2000:]}"
 
         sets = dict.fromkeys((bug.in_python(), bug.tests) for bug in bugs)

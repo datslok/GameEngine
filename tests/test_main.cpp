@@ -577,6 +577,15 @@ int main(int argumentCount, char** arguments) {
         return 0;
     }
 
+    // --list: the routine tests' names, for tools/cpp_tests.py, which runs them side by side.
+    if (argumentCount > 1 && std::string_view{arguments[1]} == "--list") {
+        for (const NamedTest& test : routineTests) {
+            std::cout << test.name << "\n";
+        }
+
+        return 0;
+    }
+
     // --only <name>...: just those routine tests, for watching a planted bug fire (the add-test skill) without the suite.
     if (argumentCount > 2 && std::string_view{arguments[1]} == "--only") {
         std::vector<NamedTest> chosen;
