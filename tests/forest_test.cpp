@@ -110,12 +110,10 @@ namespace {
     using Forest = TestForest;
 
     // It is a registered game, started with --game forest, and its title names its settings section.
-    void testItIsRegistered() {
+    void testItIsRegistered(const Forest& forest) {
         const GameEntry* entry = findGame("forest");
         assert(entry != nullptr);
         assert(parseLaunchOptions({"--game", "forest"}).game == entry);
-
-        Forest forest;
         assert(std::string{forest.game.title()} == "Forest");
     }
 
@@ -662,8 +660,7 @@ namespace {
     * asked for (plus the bridge's pillar); the Ring across the path; the Monolith static and solid; the sun through a
     * real sky, the haze; a far plane past the land; the player standing where they start and staying on the ground.
     */
-    void testTheGameBuildsTheValley() {
-        Forest forest;
+    void testTheGameBuildsTheValley(Forest& forest) {
         const ModelRenderer& renderer = forest.world.get<ModelRenderer>(forest.game.getGround());
         assert(renderer.isStatic && renderer.parts.size() == 1);
         const Material& material = renderer.parts.front().material;
@@ -888,16 +885,16 @@ namespace {
     * The pillars and islands share the rock: four layers projected in metres (the tile sizes' inverses), painted by the
     * strata strip over the cake's heights, the moss on top; with no downloaded assets, the layers' stand-in colours.
     */
-    void testThePillarsAreMadeOfTheStrata() {
-        Forest forest;
+    void testThePillarsAreMadeOfTheStrata(const Forest& forest) {
         assert(forest.game.getRockShapes().size() == forest.game.getPillars().size() + forest.game.getIslands().size());
         const Material& rock = forest.world.get<ModelRenderer>(forest.game.getRockShapes().front()).parts.front().material;
         assert(rock.groundLayers.size() == 4 && rock.groundProjection == GroundProjection::Axes && rock.groundPaint == GroundPaint::Strata && rock.groundWeights.isValid());
         assert(rock.strataBottom == valleyStrataBottom && rock.strataTop == valleyStrataTop && rock.groundTopLayer == forestMossLayer);
 
-        assert(rock.strataWarp.isValid() && rock.strataWarpMetres == forest.game.getRockSettings().warpMetres);
-        assert(rock.groundStreaks.isValid() && rock.streakStrength == forest.game.getRockSettings().streakStrength);
-        assert(rock.groundHexTiling && rock.groundVariation.isValid() && rock.variationStrength == forest.game.getRockSettings().toneVariation);
+        const ForestRockSettings settings; // the valley's are the defaults
+        assert(rock.strataWarp.isValid() && rock.strataWarpMetres == settings.warpMetres);
+        assert(rock.groundStreaks.isValid() && rock.streakStrength == settings.streakStrength);
+        assert(rock.groundHexTiling && rock.groundVariation.isValid() && rock.variationStrength == settings.toneVariation);
 
         for (std::size_t layer = 0; layer < 4; ++layer) {
             assert(near(rock.groundRepeats[layer], 1.0f / forestRockLayers[layer].tileMetres, 1e-7f));
@@ -924,8 +921,7 @@ namespace {
     }
 
     // forest-view places the camera at a named view and refuses names there are none of.
-    void testViewsHaveACommand() {
-        Forest forest;
+    void testViewsHaveACommand(Forest& forest) {
         CommandRegistry registry;
         forest.game.addCommands(registry, forest.world);
 
@@ -941,8 +937,7 @@ namespace {
 
     // forest-twigs shows every twig prototype's every level in front of the camera, facing it, and off hides them;
     // they start hidden.
-    void testTwigsHaveAStand() {
-        Forest forest;
+    void testTwigsHaveAStand(Forest& forest) {
         CommandRegistry registry;
         forest.game.addCommands(registry, forest.world);
         const std::vector<Entity>& stand = forest.game.getTwigStand();
@@ -1074,8 +1069,7 @@ namespace {
     }
 
     // The valley never moves, so all of it is still (its draws kept from frame to frame) but for the drifting rocks.
-    void testTheValleyIsStill() {
-        Forest forest;
+    void testTheValleyIsStill(const Forest& forest) {
         std::size_t moving = 0;
 
         forest.world.each<ModelRenderer>([&](Entity entity, const ModelRenderer& renderer) {
@@ -1088,9 +1082,10 @@ namespace {
     }
 
     // The haze and the ground's blend follow their settings each frame, so set commands and F5 change them at once.
-    void testSettingsApplyEachFrame() {
-        Forest forest;
+    void testSettingsApplyEachFrame(Forest& forest) {
         Input input;
+        // As the engine does after every frame, so a mark an earlier part left is not taken for one of these changes'.
+        clearRenderChanged(forest.world);
         forest.game.getMistSettings().enabled = false;
         assert(forest.world.get<ModelRenderer>(forest.game.getGround()).parts.front().material.groundHexTiling);
         forest.game.getGroundSettings().blendDepth = 0.45f;
@@ -1252,8 +1247,7 @@ namespace {
     * canopy trees' forks (docs/research/FOGLAYERS.md), each a Fog the frame's lighting collects, the haze first. The
     * floor's switch takes only the pool away; the mist's takes both. The pool is off by default (the user, Nov 19 2026).
     */
-    void testTheMistHasAFloorLayer() {
-        Forest forest;
+    void testTheMistHasAFloorLayer(Forest& forest) {
         Input input;
         const ForestMistSettings& settings = forest.game.getMistSettings();
         assert(settings.enabled && !settings.floorEnabled);
@@ -1291,8 +1285,7 @@ namespace {
     * structures and the trees' bark; not the rocks' old levels, the leaves, the light strips, the terrain or anything
     * else, so exactly those meshes are marked.
     */
-    void testClusterLevelsWhereUsed() {
-        Forest forest;
+    void testClusterLevelsWhereUsed(const Forest& forest) {
         std::set<std::uint32_t> expected;
         const auto expectMarked = [&](MeshHandle mesh) {
             assert(forest.assets.hasClusterLevels(mesh));
@@ -1343,8 +1336,12 @@ namespace {
     }
 }
 
+/*
+* One valley for every part that can share it, as building it takes longer than all the checks. The parts that only look
+* come first and get it const; those that change it come after, in an order that matters: the player must not have moved
+* before the first, and the settings' part, which leaves much changed, is last.
+*/
 void testForest() {
-    testItIsRegistered();
     testNoiseIsSmoothAndRepeatable();
     testTheValleyHasAFloorWallsAndARim();
     testThePathRunsFromTheRimThroughTheRingToTheClearing();
@@ -1360,17 +1357,21 @@ void testForest() {
     testTheWeightsTextureHoldsThePaint();
     testCoarsePaintBlendsSofter();
     testLayerFilesAreFoundByRole();
-    testTheGameBuildsTheValley();
-    testClusterLevelsWhereUsed();
     testTheStartAmongTheTrees();
     testTheStrataAreOneCake();
     testTheStrataStripHoldsTheBeds();
     testTheWarpRepeatsSeamlessly();
     testStreaksAreMostlyClean();
-    testThePillarsAreMadeOfTheStrata();
-    testViewsHaveACommand();
-    testTwigsHaveAStand();
-    testSettingsApplyEachFrame();
-    testTheMistHasAFloorLayer();
-    testTheValleyIsStill();
+
+    Forest forest;
+    testItIsRegistered(forest);
+    testClusterLevelsWhereUsed(forest);
+    testThePillarsAreMadeOfTheStrata(forest);
+    testTheValleyIsStill(forest);
+
+    testTheGameBuildsTheValley(forest);
+    testTwigsHaveAStand(forest);
+    testViewsHaveACommand(forest);
+    testTheMistHasAFloorLayer(forest);
+    testSettingsApplyEachFrame(forest);
 }

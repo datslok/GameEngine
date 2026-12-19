@@ -18,11 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lanes import run_in_lanes  # noqa: E402
+from lanes import LANES, run_in_lanes  # noqa: E402
 from programs import as_text, own_temp, plain_environment, stop  # noqa: E402
-
-# One a core. Measured on 8 cores: 4 lanes 15 s, 8 9 s, 16 8 s, with single tests twice as slow.
-LANES = max(1, (os.cpu_count() or 1) // 2)
 
 
 # Every single test of a suite, its suites opened.

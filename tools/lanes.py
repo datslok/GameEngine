@@ -21,6 +21,10 @@ WORK_PREFIX = "mewton-lanes-"
 # How long a test never timed may take.
 FIRST_TIME_SECONDS = 600.0
 
+# One a core. Measured on 8 cores and 16 threads: the C++ suite 19 s with 4, 15 with 6, 14 with 8, 13 with 10 to 16; the
+# Python tests 15 s with 4, 9 with 8, 8 with 16, with single tests twice as slow.
+LANES = max(1, (os.cpu_count() or 1) // 2)
+
 # How much of a failed test's output is shown: its end, where the reason stands.
 MOST_CHARACTERS = 4000
 

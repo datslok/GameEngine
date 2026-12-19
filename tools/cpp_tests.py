@@ -5,17 +5,13 @@ Run from the repo root, whose assets the tests read; tools/visible_tests.ps1 bui
 """
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from lanes import run_in_lanes  # noqa: E402
+from lanes import LANES, run_in_lanes  # noqa: E402
 from programs import Programs, build_environment, own_temp  # noqa: E402
-
-# Six on 16 threads. Measured there: 4 lanes 24 s, 6 23 s, 8 26 s, 16 27 s, as testForest alone keeps five cores busy.
-LANES = max(1, (os.cpu_count() or 1) * 3 // 8)
 
 
 # Starts each test anew: a failed assert ends its whole process.

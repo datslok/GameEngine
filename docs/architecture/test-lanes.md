@@ -25,11 +25,17 @@ python -I tools/run.py --name "Python tests" -- python -I -B tools/python_tests.
 | A test runs in | A process of its own (`tests.exe --only`) | The lane's worker, kept for test after test |
 | Why | A failed `assert` ends the process; starting one takes 17 ms | Loading the files takes longer than most tests |
 | Tests found by | `tests.exe --list`, the routine ones | Every `tools/**/test_*.py`; a file that cannot be loaded fails the run |
-| Lanes | 3/8 of the PC's threads (6 of 16) | Half of them (8 of 16) |
 
 - **The worker** gets names on its input and answers `passed` or `failed`. What tests print goes to a file instead, so it is never taken for an answer. A worker that ended or was stopped is replaced at the next test.
-- **More lanes are no faster:** two threads share each core, and `testForest` alone keeps five cores busy.
+- **A lane a core** (`LANES`, half the PC's threads: 8 of 16). More gain a second at most, since two threads share each core.
 
-**Cost** grows with the longest test, or with all the tests' time over the cores, whichever is larger. The C++ suite is at the first: it takes as long as `testForest`.
+**Cost** grows with the longest test, or with all the tests' time over the cores, whichever is larger. The C++ suite is at the second, so a test that builds less helps it, and one split in two does not.
+
+## Tests share what is slow to build
+
+A game's start takes longer than most tests' checks, so a test's parts share it.
+
+- **`testForest`** builds two valleys: one that starts among the trees, and one for every other part. The parts that only look come first and get it `const`, so one that changes it doesn't compile. Those that change it come after, in an order that matters.
+- **`testDemoGame`** gives its games one `AssetManager`, which loads each file once. Each part has its own world and game. The part that counts loaded files has its own manager too.
 
 **One at a time still:** `--times` (`-Arguments --times`), whose numbers would be wrong side by side, and the slow and parked tests.

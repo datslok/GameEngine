@@ -160,3 +160,11 @@
   - **Left out:** threads in one process, where one failed `assert` ends every test; counting a test as the cores it uses, since `testForest` would take 5 of 8 and leave the rest about what 4 lanes do; batching the 178 tests under 0.05 s, as 17 ms each fills time the longest test takes anyway.
   - **Found by a planted bug:** after an error in a lane, the hung tests' timer kept the run alive for up to ten minutes.
   - **Planted bugs caught: 38 of 38** in the end. At first 2 were missed, 2 crashed the tests and 2 hung them, which gave three tests more to check.
+- `tests-share-builds` (Dec 19 2026): `testForest` and `testDemoGame` share what they build, in place of being split up as planned; how it works: `docs/architecture/test-lanes.md`.
+  - **What they spent their time on:** the valley built 10 times at 1.55 s (8 core-seconds) and the demo 19 times at 0.63 s, 99% of it loading textures; the forest's checks took about 0.4 s in all.
+  - **Why not split:** `testForest` alone already kept five cores busy, so its parts in lanes of their own compete for the same cores. Tried on scratch copies, the suite took 22.4 s with `testForest` split and 15.1 s with the builds shared. Given up with splitting: each part failing under its own name.
+  - **Measured in release:** `testForest` 16.5 s to 3.6 s alone, `testDemoGame` 11.8 s to 1.5 s, the suite 25.5 s to 13.7 s with the new lanes; in debug 133 s to 70 s.
+  - **Eight lanes, where six were best:** 19.1 s with 4, 15.2 with 6, 13.7 with 8, 13.0 with 10, 12.6 with 12, 12.8 with 16. Eight leaves the PC some room, and is now one number for the C++ and the Python tests.
+  - **The risk,** a part leaving something behind that hides a bug from a later one, is the condition [GoogleTest](https://google.github.io/googletest/primer.html) sets for sharing too. One such place was closed: redraw marks are cleared before the part that checks for them.
+  - **Tried for the next step:** 2 palm variants and 32-texel tree cards in the test valley took the suite from 15.1 s to 11.1 s with six lanes, but failed `testPalms` (it expects every variant) and `testForestTrees` (a leaf level more than it allows).
+  - **Planted bugs caught: 17 of 17,** one only once given to `testAssetManager`, whose job it is: these two tests don't check the cache of loaded meshes.
