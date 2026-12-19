@@ -168,3 +168,10 @@
   - **The risk,** a part leaving something behind that hides a bug from a later one, is the condition [GoogleTest](https://google.github.io/googletest/primer.html) sets for sharing too. One such place was closed: redraw marks are cleared before the part that checks for them.
   - **Tried for the next step:** 2 palm variants and 32-texel tree cards in the test valley took the suite from 15.1 s to 11.1 s with six lanes, but failed `testPalms` (it expects every variant) and `testForestTrees` (a leaf level more than it allows).
   - **Planted bugs caught: 17 of 17,** one only once given to `testAssetManager`, whose job it is: these two tests don't check the cache of loaded meshes.
+- `smaller-test-valley` (Dec 19 2026): the valley the 15 forest test files build made cheaper; how: `docs/architecture/test-lanes.md`.
+  - **Measured, one valley in release:** 1.51 s before, 1.23 s with 2 palm variants of 8, 0.93 s with 32-texel far cards too. The cards' baking was most of the palms' and half of the trees' time.
+  - **The suite:** release 13.7 s to 10.1 s, debug 70 s to 35 s.
+  - **Gained nothing measurable, so left as they were:** 16-texel cards, fewer card frames, fewer pillars and islands.
+  - **What is left of a valley:** the ground's paint 0.22 s, the Ring and its coating 0.14 s, the concrete 0.11 s, their texture sizes fixed in the game's code.
+  - **Why the trial failed `testForestTrees`:** a card's error is its texels', so a quarter of them made it seem four times coarser and let one more leaf level in before it. `cardErrorTexels` now shrinks by the same share.
+  - **Planted bugs caught: 7 of 7.**
