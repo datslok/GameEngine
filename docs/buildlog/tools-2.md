@@ -1,6 +1,6 @@
-# Build log: Tools outside the phases (part 2 of 2)
+# Build log: Tools outside the phases (part 2 of 3)
 
-## Tools outside the phases (part 2 of 2)
+## Tools outside the phases (part 2 of 3)
 - `jungle-epiphytes` (Nov 15 2026): stage 3 of vines and epiphytes, the last: rosettes and moss on the trees' limbs, grown into each tree variant.
   - **The skeleton kept:** a grown tree now keeps its whole skeleton (`TreeMeshes::skeleton`: nodes, the bark's radii, chains), as the climbers' stage kept its trunk, so the crotches and thick level limbs can be found.
   - **Where:** the research's zone III, crotches and the tops of thick, nearly level limbs, where humus gathers; crotches first. Thickness as a share of the trunk's radius, so one setting serves the 55 m emergents and the 15 m mid trees; the mid layer carries up to 5 small bromeliads, the big trees 20-60 rosettes (the Panama plot's 34 on each tree carrying any, "lush" above it).

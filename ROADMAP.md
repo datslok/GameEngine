@@ -486,7 +486,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] The tests side by side, C++ and Python, the longest first, a temp folder each (`tests-side-by-side`, `test-lanes.md`)
   - [x] The longest tests share what they build: one valley, one set of loaded files (`tests-share-builds`, `test-lanes.md`)
   - [x] A smaller valley for the forest tests: fewer palm variants, smaller tree cards (`smaller-test-valley`)
-  - [ ] A faster linker (`lld`) for every build; the user checks that the games play the same
+  - [x] A faster linker (`lld`) for every build (`lld-linker`, `build.md`)
   - [ ] The files slowest to compile split up (`vulkan_renderer.cpp`)
 - [ ] The suite runs the Python tests too, and only the docs check when only docs changed
 - [ ] Decide: LF line endings everywhere, in place of CRLF

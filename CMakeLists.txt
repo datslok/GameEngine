@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.28)
+cmake_minimum_required(VERSION 3.29)
 project(Mewton LANGUAGES C CXX)
 
 # How Mewton is built: docs/architecture/build.md. Ninja runs it; both builds share one build folder (CMakePresets.json).
@@ -25,6 +25,16 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(programs "${CMAKE_SOURCE_DIR}/build")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${programs}")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${programs}/release")
+
+# Every link: lld, 3 to 8 times as fast as GCC's usual linker. Without it the build stops, since another linker would make
+# another program of the same sources.
+find_program(MEWTON_LLD ld.lld)
+if(NOT MEWTON_LLD)
+    message(FATAL_ERROR "The linker lld is missing. In the MSYS2 UCRT64 shell: pacman -S --needed mingw-w64-ucrt-x86_64-lld")
+endif()
+set(CMAKE_LINKER_TYPE LLD)
+# 2 MB of stack for every thread, what the usual linker gives; lld's own choice is 1 MB (tests/program_stack_test.cpp).
+add_link_options(-Wl,--stack,2097152)
 
 # Every compile. File names in failed asserts stay relative to the repo: short, and no folder of this PC in a program.
 add_compile_options(-Wall -Wextra "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
