@@ -53,9 +53,8 @@ namespace {
 
     // In MOBA mode a left-click selects whatever collider is under the cursor (the nearest one), and a click on bare
     // ground clears the selection. The selection is outlined even with the debug view off.
-    void testSelection() {
+    void testSelection(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         assert(game.getSelected() == Entity{});
@@ -87,9 +86,8 @@ namespace {
     }
 
     // In MOBA mode whatever is under the cursor is "hovered" every frame (outlined faintly), found through the broad phase.
-    void testHover() {
+    void testHover(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         assert(game.getHovered() == Entity{});
@@ -116,9 +114,8 @@ namespace {
     }
 
     // The obstacle course is static level geometry: hovering it finds a level triangle, not an entity, and outlines it.
-    void testHoverLevel() {
+    void testHoverLevel(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         assert(game.getLevel().getTriangleCount() > 0);
@@ -159,9 +156,8 @@ namespace {
 
     // The duck walks on the level through the character controller: sent in front of the course's stairs, then up them
     // onto the platform, it ends up standing on top.
-    void testDuckClimbsCourse() {
+    void testDuckClimbsCourse(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         const Entity duck = game.getPlayer();
@@ -181,9 +177,8 @@ namespace {
 
     // First person is a body walking through the level: holding W walks it forward at Overwatch's 5.5 m/s, the camera
     // rides at its eyes, and Space jumps it off the ground.
-    void testFirstPersonWalking() {
+    void testFirstPersonWalking(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::FirstPerson, false};
         game.onInit(world, assets);
         const Entity body = game.getFirstPersonBody();
@@ -208,9 +203,8 @@ namespace {
     }
 
     // F1 from the free camera drops the body where the camera is, and it falls onto whatever is below: here the course.
-    void testDropIntoFirstPerson() {
+    void testDropIntoFirstPerson(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::FreeCamera, true};
         game.onInit(world, assets);
         game.getCamera().setPosition(obstacleCourseOrigin + Vec3{0.0f, 6.0f, 0.0f});
@@ -234,9 +228,8 @@ namespace {
     // Floodlights over the course: four shadow-casting spotlights on poles at its corners, high up, each beam's centre line
     // landing on the course; their lamp heads glow and do not block their own light. The poles are part of the level.
     // K switches the lights (and heads) off and on again; the poles stay.
-    void testFloodlights() {
+    void testFloodlights(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
 
@@ -280,9 +273,8 @@ namespace {
 
     // A right-click on the platform aims at the platform itself (the level), not at the ground plane beneath it: the
     // marker appears on top of it.
-    void testClickOnPlatform() {
+    void testClickOnPlatform(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
 
@@ -305,9 +297,8 @@ namespace {
 namespace {
     // F4 switches the debug view: the engine's bounding boxes, plus the game's own shapes (a marker at each light, and
     // in MOBA mode a line to where the duck is walking). Off, nothing extra is drawn.
-    void testDebugViewToggles() {
+    void testDebugViewToggles(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
 
@@ -353,9 +344,8 @@ namespace {
 
     // L fills the ground with more lamps than the shader has seats, to show light priority at work, and removes them
     // again, entities and all (each switch's probe event lasts one frame, cleared as the engine does).
-    void testLampsToggle() {
+    void testLampsToggle(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         clearProbeEvents(world);
@@ -401,9 +391,8 @@ namespace {
     * move, the ground and the obstacle course, marked static so the probes move off them. Everything else moves or
     * comes and goes.
     */
-    void testDemoProbes() {
+    void testDemoProbes(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
 
@@ -427,9 +416,8 @@ namespace {
     * The lamp field's lamps fly, so their bounce light is fast (it follows them without trailing), and each switch of
     * the field is one scene event over every lamp's reach: a change of shape too, since the pillars come and go.
     */
-    void testLampsAreFastAndSignalTheProbes() {
+    void testLampsAreFastAndSignalTheProbes(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         clearProbeEvents(world);
@@ -454,9 +442,8 @@ namespace {
     }
 
     // Each switch of the floodlights is one light change over all four beams' reach.
-    void testFloodlightsSignalTheProbes() {
+    void testFloodlightsSignalTheProbes(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
         clearProbeEvents(world);
@@ -483,9 +470,8 @@ namespace {
 
     // The lamps fly round their pillars like fireflies, so the shadows sweep. Switched on part way through the game, each
     // starts exactly where its flight puts it at that moment, so the first tick does not make it jump.
-    void testLampsFly() {
+    void testLampsFly(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::Moba, false};
         game.onInit(world, assets);
 
@@ -530,9 +516,8 @@ namespace {
 
     // In first person, G throws a grenade from the eyes along the view; it flies off forward and falls, and disappears when
     // its lifetime is over. Other modes do not throw.
-    void testThrowGrenade() {
+    void testThrowGrenade(AssetManager& assets) {
         World world;
-        AssetManager assets;
         DemoGame game{ControlMode::FirstPerson, true};
         game.onInit(world, assets);
         int ticks = 0;
@@ -567,9 +552,8 @@ namespace {
         assert(countGrenades(world) == 0);
 
         World mobaWorld;
-        AssetManager mobaAssets;
         DemoGame moba{ControlMode::Moba, false};
-        moba.onInit(mobaWorld, mobaAssets);
+        moba.onInit(mobaWorld, assets);
         Input pressG = mobaInput();
         pressG.pressKey(Key::G);
         moba.onInput(mobaWorld, pressG);
@@ -581,22 +565,26 @@ namespace {
 * The phase 3 milestone: the whole demo simulation runs without a window or GPU, driven only by World, Input and fixed ticks.
 */
 void testDemoGame() {
-    testDebugViewToggles();
-    testSelection();
-    testHover();
-    testHoverLevel();
-    testDuckClimbsCourse();
-    testClickOnPlatform();
-    testFloodlights();
-    testFirstPersonWalking();
-    testDropIntoFirstPerson();
-    testLampsToggle();
-    testLampsFly();
-    testDemoProbes();
-    testLampsAreFastAndSignalTheProbes();
-    testFloodlightsSignalTheProbes();
-    testThrowGrenade();
+    // Loads each file once for every part, as decoding the textures is nearly all a demo's start costs; each part still has
+    // its own world and game.
+    AssetManager sharedAssets;
+    testDebugViewToggles(sharedAssets);
+    testSelection(sharedAssets);
+    testHover(sharedAssets);
+    testHoverLevel(sharedAssets);
+    testDuckClimbsCourse(sharedAssets);
+    testClickOnPlatform(sharedAssets);
+    testFloodlights(sharedAssets);
+    testFirstPersonWalking(sharedAssets);
+    testDropIntoFirstPerson(sharedAssets);
+    testLampsToggle(sharedAssets);
+    testLampsFly(sharedAssets);
+    testDemoProbes(sharedAssets);
+    testLampsAreFastAndSignalTheProbes(sharedAssets);
+    testFloodlightsSignalTheProbes(sharedAssets);
+    testThrowGrenade(sharedAssets);
 
+    // Its own, as it counts the files one game loads.
     World world;
     AssetManager assets;
     DemoGame game{ControlMode::Moba, false};
@@ -702,8 +690,7 @@ void testDemoGame() {
     // The free camera mode asks the engine for mouse look.
     DemoGame freeCamera{ControlMode::FreeCamera, false};
     World otherWorld;
-    AssetManager otherAssets;
-    freeCamera.onInit(otherWorld, otherAssets);
+    freeCamera.onInit(otherWorld, sharedAssets);
     assert(freeCamera.wantsMouseLook());
 
     // Away from MOBA mode, the flashlight is held in the right hand, a little to the right of and below the eye (the
