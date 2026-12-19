@@ -26,7 +26,7 @@
 * downloaded assets nor spend long building it. Its
 * trees are two sparse variants (a few hundred attractors each, where the game grows four of 4000): placed exactly as
 * the game's, since the crowns' sizes are the same, but grown in a fraction of the time (forest_trees_test grows full
-* ones), and their leaf clusters' texture small.
+* ones), and their leaf clusters' texture small. Two palm variants, and small far cards for trees and palms.
 */
 // Planting maps round the trees' patch only (the game's cover the whole valley), so building them is quick.
 inline ForestPlantingSettings testPlantingSettings() {
@@ -104,6 +104,9 @@ inline ForestValleySettings testValley(ForestStart start = ForestStart::Rim) {
     return valley;
 }
 
+// The texels a side of each frame of the test valley's far cards (the game's: 128).
+inline constexpr int testCardTexels = 32;
+
 struct TestForest {
     World world;
     AssetManager assets;
@@ -112,14 +115,20 @@ struct TestForest {
     explicit TestForest(ForestValleySettings valley = testValley()) {
         game.getValleySettings() = valley;
         game.getTreeSettings().attractors = 300;
-        game.getTreeSettings().variants = 2;
-        game.getTreeSettings().clusterTexels = 64;
         game.getEmergentSettings().attractors = 300;
-        game.getEmergentSettings().variants = 2;
-        game.getEmergentSettings().clusterTexels = 64;
         game.getMidSettings().attractors = 150;
-        game.getMidSettings().variants = 2;
-        game.getMidSettings().clusterTexels = 64;
+
+        // Small cards, as baking them takes longer than growing the trees. Their error in texels shrinks with them, so a
+        // card takes over at the game's own distance, after the same levels.
+        for (ForestTreeSettings* trees : {&game.getTreeSettings(), &game.getEmergentSettings(), &game.getMidSettings()}) {
+            trees->variants = 2;
+            trees->clusterTexels = 64;
+            trees->cardErrorTexels *= static_cast<float>(testCardTexels) / static_cast<float>(trees->impostorTexels);
+            trees->impostorTexels = testCardTexels;
+        }
+
+        game.getPalmSettings().variants = 2;
+        game.getPalmSettings().impostorTexels = testCardTexels;
         game.getGrassSettings().bladesPerSquareMetre = 4.0f;
         game.getGrassSettings().variants = 1;
         game.getGrassSettings().densitySteps = 2;

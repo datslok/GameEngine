@@ -36,6 +36,7 @@ python -I tools/run.py --name "Python tests" -- python -I -B tools/python_tests.
 A game's start takes longer than most tests' checks, so a test's parts share it.
 
 - **`testForest`** builds two valleys: one that starts among the trees, and one for every other part. The parts that only look come first and get it `const`, so one that changes it doesn't compile. Those that change it come after, in an order that matters.
+- **Every forest test** builds the small valley of `tests/forest_helpers.h`: sparse trees, two palm variants, far cards of 32 texels where the game has 128. A card's error counts in its texels, so that setting shrinks with them and a card still takes over where the game's does.
 - **`testDemoGame`** gives its games one `AssetManager`, which loads each file once. Each part has its own world and game. The part that counts loaded files has its own manager too.
 
 **One at a time still:** `--times` (`-Arguments --times`), whose numbers would be wrong side by side, and the slow and parked tests.

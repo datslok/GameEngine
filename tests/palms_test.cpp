@@ -433,7 +433,7 @@ namespace {
             assert(card.parts.front().material.diffuseTransmission == leaf.diffuseTransmission);
         }
 
-        assert(looks == ForestPalmSettings{}.variants);
+        assert(looks == game.getPalmSettings().variants);
     }
 }
 
