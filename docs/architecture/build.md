@@ -113,7 +113,7 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
   - **Held once:** the second try passes even without the skill (`stop_hook_active`), so a turn can't loop.
   - **Not seen:** a question without the heading, and whether the skill, once loaded, was followed.
   - **Cost:** the log is read only when the heading is there.
-- **Cost:** about 80 ms a shell command (150 ms a `git commit`, about 300 ms with the docs read); the games check lists processes with `tasklist` and asks PowerShell for command lines only when a `game.exe` runs.
+- **Cost:** Python started at every shell command, git asked at a commit, every doc read when docs changed; the games check lists processes with `tasklist` and asks PowerShell for command lines only when a `game.exe` runs.
 - **Line endings** are LF in git and in the working copy: `.gitattributes` says so, over each PC's own git setting (Git for Windows writes CRLF by default), and `.vscode/settings.json` for new files.
   - **The hook** is for Claude's Edit and Write. What a script writes is seen by a test (`test_the_repo_is_lf`), which finds a carriage return in any tracked text file.
   - **A clone from before the switch** keeps its CRLF files until they are checked out again: with nothing uncommitted, `git rm -r --cached -q .`, then `git reset --hard`.

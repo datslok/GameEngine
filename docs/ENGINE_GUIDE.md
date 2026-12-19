@@ -2,7 +2,7 @@
 
 How the engine works and why it is built this way, for people learning it: concepts and reasons, with physics analogies, jargon defined the first time. For the exact names and numbers, each chapter links the matching file in `docs/architecture/`; for what comes next, see [ROADMAP.md](../ROADMAP.md).
 
-**Covers:** the engine core, rendering, lighting and global illumination (phases 0 to 6 and 16). Not yet: cloth (phase 7, parked) and the forest's systems (phase 18: level of detail, terrain, wind); until their chapters exist, read their architecture files.
+**Covers:** the engine core, rendering, lighting and global illumination (phases 0 to 6 and 16), building and testing (phase 24). Not yet: cloth (phase 7, parked) and the forest's systems (phase 18: level of detail, terrain, wind); until their chapters exist, read their architecture files.
 
 ## Chapters
 
@@ -20,7 +20,8 @@ Read in order the first time; each stands alone after that.
 | `docs/guide/reflections-and-fog.md` | Reflections from the screen, a probe and mirrors; mirrored lights; volumetric fog |
 | `docs/guide/physics.md` | Shapes, rays, the broad phase, the static level, the character controller, particles |
 | `docs/guide/tools.md` | Debug drawing, the F4 readout, the F5 settings window, commands |
-| `docs/guide/testing.md` | Unit tests, determinism, golden images, the GPU tier, the docs test |
+| `docs/guide/building.md` | Compiling and linking, what is built again, CMake and Ninja, the two builds |
+| `docs/guide/testing.md` | Unit tests, planted bugs, tests side by side, determinism, golden images, the GPU tier, the docs check |
 
 ## Keeping it current
 

@@ -20,7 +20,7 @@ Each step is one short line: what it builds, its branch names (for `git log`) an
   - Cloth, rigid bodies, ragdolls and global illumination are built by hand: they are the point.
 - Measure before optimising; costly graphics (ray tracing, GI quality) are settings that scale down to typical GPUs.
 
-**Status:** phase 24, the workflow, is current; phase 21 (stage 4, step 4d) goes on after it.
+**Status:** phase 21 is current (stage 4, step 4d); phase 24, the workflow, is done.
 
 **Order of work:** the first open step of the current phase is the next one; a change of order is made here first. Phase numbers are names, kept so the docs' references hold. After phase 6 the order is 16, 19 (the docs, taken ahead of the forest), 18 (a forest showcase; its shadow and level popping wait for 21), 24 (the workflow), 21 (virtual geometry and shadows), 23 (a code review for readability), 22 (a cheaper reflection probe), 20 (clouds and weather) and 17 (rendering), then 7 onwards, as the phases sit in this file.
 
@@ -458,43 +458,26 @@ A fourth game (`--game forest`): a jungle valley kilometres across with mist, sa
 
 ---
 
-## Phase 24: The workflow brought up to Caracal's ← current
+## Phase 24: The workflow brought up to Caracal's (done, Dec 18-19 2026)
 
-The rules, skills, hooks and checks of the user's language project, which started from ours and grew past them, adapted to the engine. What was chosen and left out: `docs/buildlog/tools-2.md`.
+The rules, skills, hooks and checks of the user's language project, which started from ours and grew past them, adapted to the engine. What was chosen, measured and left out: `docs/buildlog/tools-2.md` and `docs/buildlog/tools-3.md`.
 
-- [x] Rules and skills: planning, merging, sessions, compacting; memory notes made rules; the docs rules apart (`workflow-skills`)
-- [x] The mistakes record: what can still go wrong, counted, a fix proposed at 3; what something stops, apart (`mistakes-record`)
-- [x] The docs check in Python, before every commit, with a check for personal details; the C++ one deleted (`docs-check-python`)
-- [x] One window shows everything slow that runs, a progress bar a job
-  - [x] The starter and the window; Python tests and planted bugs counted (`progress-window`)
-  - [x] Builds, the C++ tests and the suite in it, at low priority (`window-builds`)
-  - [x] Refused: background commands, builds and tests not run through the starter (`starter-hook`)
-- [ ] Hooks
-  - [x] Code refused until a test has changed since the last code commit; an exception gives its reason (`tests-first-hook`)
-  - [x] Refused: `sed -i`, merging or pushing uncommitted files, any commit on `main` (`refused-commands`)
-  - [x] Work thrown away: saved first, refused in a chain (`refused-commands`)
-  - [x] Refused: a code commit without its roadmap line; an exception gives its reason (`roadmap-line-hook`)
-  - [x] A design question held until `plan-change` is loaded; mistakes awaiting an answer shown at the start (`decision-hooks`)
-  - [x] Forbidden flags refused only in a command that builds, not in text naming one (`forbidden-flags`)
-- [x] CMake with Ninja in place of the makefile (`cmake-ninja`)
-  - [x] The hooks know CMake and Ninja: forbidden flags refused in their commands and files
-  - [x] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
-  - [x] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
-- [x] A shared tool plants bugs, side by side, with no real file touched; five verdicts (`plant-tool`, `bug-planting.md`)
-- [x] Tests and builds as quick as they can be, each step planned by itself
-  - [x] The hook tests' git repo built once and copied for each test (`hook-repo-copied`)
-  - [x] The tests side by side, C++ and Python, the longest first, a temp folder each (`tests-side-by-side`, `test-lanes.md`)
-  - [x] The longest tests share what they build: one valley, one set of loaded files (`tests-share-builds`, `test-lanes.md`)
-  - [x] A smaller valley for the forest tests: fewer palm variants, smaller tree cards (`smaller-test-valley`)
-  - [x] A faster linker (`lld`) for every build (`lld-linker`, `build.md`)
-- [x] The suite runs the Python tests too, and only the docs check when only docs changed (`whole-suite`, `test-lanes.md`)
-- [x] LF line endings everywhere, in place of CRLF (`lf-endings`, `build.md`)
+- [x] Rules, skills and the mistakes record (`workflow-skills`, `mistakes-record`)
+- [x] The docs and personal checks before every commit (`docs-check-python`)
+- [x] One window shows everything slow that runs (`progress-window`, `window-builds`, `starter-hook`)
+- [x] Hooks (`tests-first-hook`, `refused-commands`, `roadmap-line-hook`, `decision-hooks`, `forbidden-flags`)
+- [x] CMake with Ninja in place of the makefile, and a faster linker (`cmake-ninja`, `lld-linker`)
+- [x] A shared tool plants bugs (`plant-tool`)
+- [x] Quicker tests (`hook-repo-copied`, `tests-side-by-side`, `tests-share-builds`, `smaller-test-valley`)
+- [x] The suite runs the Python tests too, only the docs check for docs (`whole-suite`)
+- [x] LF line endings everywhere (`lf-endings`)
+- [x] The docs reviewed, a guide chapter on building (`close-phase-24`)
 
-**Milestone:** each rule a script can check is checked by one, each with a test seen to fail, and a session starts and ends by the skills.
+**Milestone:** each rule a script can check is checked by one, each with a test seen to fail, and a session starts and ends by the skills. Met Dec 19 2026.
 
 ---
 
-## Phase 21: Virtual geometry and virtual shadow maps
+## Phase 21: Virtual geometry and virtual shadow maps ← current
 
 Shadows and levels without popping, at a cost that grows with the screen, not the valley (hard rule 11). Research and stage 4: `docs/research/VIRTUALGEOMETRY.md`; choices and outcomes: `docs/buildlog/phase-21-1.md`, `phase-21-2.md` and `phase-21-3.md`.
 

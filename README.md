@@ -43,7 +43,7 @@ Mewton, a game engine written from scratch in C++23, as a learning project: its 
 
 - Every setting described once: a debug UI (F5), `settings.cfg`, quality presets, a typical GPU setup, and commands to a running game from the command line.
 - F4 profiling with CPU stages and GPU timestamps per pass; debug drawing.
-- Unit tests without a GPU, golden images, and a GPU tier checking every shader library against its C++ mirror.
+- Unit tests without a GPU, run side by side and checked by planting bugs; golden images, and a GPU tier checking every shader library against its C++ mirror.
 
 **Games** ([games](docs/architecture/games.md)), picked with `--game`:
 
@@ -102,6 +102,7 @@ From the **repository root** (assets load by relative paths):
 | `make` / `make run` | Debug build (`build/game.exe`) / build and run |
 | `make release` / `make run-release` | Optimised build (`build/release/`, about 7 times faster physics) / build and run |
 | `make test-release` | The tests, optimised; `make test` for debug |
+| `powershell -File tools/visible_tests.ps1` | The whole suite: those and the tools' own tests (needs a real Python) |
 | `make golden`, `make gputest` | Golden images and GPU tests (need a GPU) |
 | `make yardstick-quick` | The cloth solver's measurements |
 | `make clean` | Remove builds and shaders |
@@ -180,7 +181,7 @@ The game starts in first person; F1-F3 switch modes. Every game shares the camer
 - `tests/`: unit tests, `tests/gpu/` the GPU tier, `tests/golden/` the reference images.
 - `assets/`: shaders, models, textures, the star catalogue.
 - `docs/`: the guide, the build log, research notes and `docs/architecture/` ([docs/INDEX.md](docs/INDEX.md)).
-- `tools/`: packaging, fetching assets, the visible test runner.
+- `tools/`: packaging, fetching assets, running the tests and planting bugs, the docs check, Claude Code's hooks.
 - `external/`: vendored libraries.
 
 ## Troubleshooting
