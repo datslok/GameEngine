@@ -32,7 +32,7 @@ CMake, flags, dependencies, packaging: `docs/architecture/build.md`.
 7. **No duplication:** search before writing; merge near-copies into one function; each tuning value in one named place. Exception: speed (keep the fast form, say why in a comment).
 8. **Shader maths** lives in `.glsl` libraries mirrored in C++ and tested (`.claude/rules/shader-mirror.md`).
 9. **Branches:** one per feature, descriptive commits, nothing committed on `main`. Finished work merges without asking, but a change to the picture or the feel waits for the user's look (`merge-branch` skill).
-10. Source files use CRLF; keep them.
+10. Line endings are LF everywhere; a Python script writes its files with `newline="\n"` or as bytes.
 11. **Build for scale and performance, not ease:** pick the design whose cost grows with what is seen or changed, not with what exists, even when it is harder to build. Each plan says what its cost grows with; say plainly where a gain is negligible, and stage hard work so each step stays testable.
     - Offering choices: recommend that design and say what current engines do; ease is a pro, never the reason for a pick.
     - Performance work comes last in a feature or stage: report a step's cost, but don't stop or reorder steps for it.

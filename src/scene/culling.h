@@ -54,4 +54,4 @@ std::vector<std::size_t> castersAtLeast(const std::vector<DrawItem>& draws, cons
 
 // The candidates (draw indices, such as castersInReach gives) inside a light view's frustum, in the candidates' order.
 std::vector<std::size_t> shadowCasters(const std::vector<DrawItem>& draws, const std::vector<std::size_t>& candidates,
-                                       const Frustum& lightFrustum);
+                                       const Frustum& lightFrustum);

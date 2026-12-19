@@ -22,3 +22,9 @@
   - **Left out:** the Python tests alone when only tools changed, as tools also drive the C++ build and tests; Caracal's `--nothing-new`, which refuses a run on an unchanged `main`.
   - **Planted bugs caught: 17 of 17,** one missed at first: the compiler's folder was already on the planting tool's own `PATH`, so the test now starts without it.
   - **Found by the suite's first run:** the planting tool took the real header for its stand-in when the repo's path ended as the bug's folder is named (`0`), which a test's temp folder does 1 time in 37. The bug was then called caught, not `BUILD FAILED`. Such a path is now a test.
+- `lf-endings` (Dec 19 2026, the user's choice): every text file LF, in place of CRLF; how: `docs/architecture/build.md`, "Claude Code hooks".
+  - **Why CRLF was there:** git stored LF all along, and Git for Windows turned the working copy into CRLF. The rule came with the first `CLAUDE.md` (Oct 8 2026), no reason given.
+  - **Why it went:** it cost a conversion in every script that writes a file, a hook, and slips (`sed -i` three times, a stray carriage return in `ROADMAP.md`), for nothing that needs it.
+  - **What others do:** [Godot](https://github.com/godotengine/godot/blob/master/.gitattributes) and [Flax](https://github.com/FlaxEngine/FlaxEngine/blob/master/.gitattributes) have LF everywhere, [Bevy](https://github.com/bevyengine/bevy/blob/main/.gitattributes) for code and shaders; [Jolt](https://github.com/jrouwe/JoltPhysics/blob/master/.gitattributes) leaves it to each PC's git.
+  - **One file was CRLF in git too:** `src/scene/culling.h` ended in a carriage return alone, so git took it for a binary file and never converted it. Its whole text shows as changed in this branch's commit.
+  - **Kept:** readers that accept CRLF (`settings.cfg`, the star catalogue, the command socket), as a player's file may have it.

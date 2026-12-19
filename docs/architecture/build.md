@@ -78,12 +78,12 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 |---|---|---|
 | `commands` | Before every Bash or PowerShell command | Blocks a build with `-DNDEBUG`, `-ffast-math` or `-Ofast` (below); blocks `sed -i` on the repo's files, any commit on `main` outside a merge, merges into `main` without `--no-ff`, and a merge or push while files are uncommitted; blocks builds, tests and background commands outside the progress window (below); saves uncommitted work before a command throws it away (below); blocks a code commit without `ROADMAP.md` (below); asks the user before golden, GPU, slow, parked and yardstick runs; before a commit, reminds Claude of facts gone from every doc (below) |
 | `edits` | Before an Edit or Write | Blocks code while no test has changed since the branch's last code commit (below; `commands` checks again before a commit), and the forbidden flags in a build file (below) |
-| `line-endings` | After an Edit or Write | Turns bare LF into CRLF in `src/`, `tests/`, `assets/shaders/` and `tools/` (root files such as `README.md` keep theirs) |
+| `line-endings` | After an Edit or Write | Turns CRLF into LF in the project's text files (below) |
 | `games` | When Claude ends a turn | Keeps the turn going while a game copy with `--port 47620` (Claude's, never the user's) runs |
 | `decisions` | When Claude ends a turn | Keeps the turn going once when the reply asks a "Decision needed:" question and the `plan-change` skill was never loaded this session (below) |
 | `session-start` | When a session starts, is resumed, cleared or compacted | Tells Claude and the user of each mistake in `docs/MISTAKES.md` whose fix waits for the user's answer (`undecided_mistakes` in `tools/docs_check.py`) |
 
-- **Paths from the project's root:** the hooks name their scripts by `$CLAUDE_PROJECT_DIR`, and `line-endings` measures folders from it, since a `cd` leaves the shell (and the hook's `cwd`) in a subfolder.
+- **Paths from the project's root:** the hooks name their scripts by `$CLAUDE_PROJECT_DIR`, and `line-endings` tells the project's files by it, since a `cd` leaves the shell (and the hook's `cwd`) in a subfolder.
 - **Blocking:** exit code 2, the reason on stderr for Claude; a question is the PreToolUse `ask` permission decision.
 - **Facts gone from every doc** (`doc_facts`, `vanished_facts`): a changed doc's backticked names, link targets and numbers (a decimal, two digits or a unit, kept with it) at `HEAD`, against every Markdown file now, tracked or new. A fact moved to another doc passes, but history (`docs/buildlog/`, `ROADMAP.md`) keeps only history's facts, so the build log naming a fact does not stand in for its description dropped elsewhere; one gone is named (up to 30), as a reminder, never a block: a number retuned on purpose vanishes too. Reworded meaning without a name or number is not seen: the rule in `CLAUDE.md` covers it.
 - **What a line runs** (`commands_run`): split at `&&`, `||`, `;`, `|`, `&`, brackets and line breaks, with quoted text, heredoc bodies and comments set aside, so a message naming a command runs none.
@@ -114,6 +114,8 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
   - **Not seen:** a question without the heading, and whether the skill, once loaded, was followed.
   - **Cost:** the log is read only when the heading is there.
 - **Cost:** about 80 ms a shell command (150 ms a `git commit`, about 300 ms with the docs read); the games check lists processes with `tasklist` and asks PowerShell for command lines only when a `game.exe` runs.
-- git's own hooks in `tools/githooks/` keep LF, which sh needs.
+- **Line endings** are LF in git and in the working copy: `.gitattributes` says so, over each PC's own git setting (Git for Windows writes CRLF by default), and `.vscode/settings.json` for new files.
+  - **The hook** is for Claude's Edit and Write. What a script writes is seen by a test (`test_the_repo_is_lf`), which finds a carriage return in any tracked text file.
+  - **A clone from before the switch** keeps its CRLF files until they are checked out again: with nothing uncommitted, `git rm -r --cached -q .`, then `git reset --hard`.
 - **Tests:** `python -I tools/hooks/test_claude_hooks.py`, each check's cases plus whole runs fed hook JSON.
 - The commit attribution check lives in the user's own Claude settings folder, outside the repo, since it covers every project.

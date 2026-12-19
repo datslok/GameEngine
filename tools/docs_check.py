@@ -83,7 +83,7 @@ def relative(root, file):
     return file.relative_to(root).as_posix()
 
 
-# A file's text, carriage returns left out (the working copy is CRLF).
+# A file's text, carriage returns left out.
 def read(file):
     return file.read_bytes().decode("utf-8", errors="replace").replace("\r", "")
 

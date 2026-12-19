@@ -9,7 +9,7 @@ Usage: python -I tools/hooks/claude_hooks.py <check>, with the hook event as JSO
                 naming facts (names, numbers, links) gone from every doc
   edits         PreToolUse, Edit and Write: code before a test has changed since the branch's last code commit;
                 forbidden flags written into a build file
-  line-endings  PostToolUse, Edit and Write: bare LF in the CRLF folders turned into CRLF
+  line-endings  PostToolUse, Edit and Write: CRLF turned into LF
   games         Stop: Claude's own game copies (--port 47620) still running
   decisions     Stop: a question for the user asked with the plan-change skill never loaded this session
   session-start SessionStart: tells Claude and the user of mistakes whose fix waits for the user's answer
@@ -109,12 +109,6 @@ BARE_NDEBUG = re.compile(r"\bNDEBUG\b")
 # Shells, and their options whose next words are commands to run.
 SHELLS = {"bash", "sh", "powershell", "pwsh"}
 SHELL_COMMAND_OPTIONS = {"-c", "-lc", "-command"}
-
-# Folders whose files are CRLF (CLAUDE.md rule 10); root files such as README.md keep their own endings.
-CRLF_FOLDERS = ["src", "tests", "assets/shaders", "tools"]
-
-# Git's own hooks inside them stay LF: sh reads a carriage return as part of the command.
-LF_FOLDER = "tools/githooks/"
 
 # A doc's facts a script can see (CLAUDE.md, "Compact, never lose meaning"): backticked names, links, and numbers that
 # say something (a decimal, two digits or more, or a unit), each with its unit. Bare one-digit numbers are left out:
@@ -315,9 +309,8 @@ def costly_run(line):
     return None
 
 
-# Why a line must not run, or None: sed changing the repo's files in place. It turned CRLF files into LF twice
-# (docs/MISTAKES_FIXED.md), and says nothing when its text isn't found. Files xargs feeds it have no name here, so
-# they count as the repo's.
+# Why a line must not run, or None: sed changing the repo's files in place, which says nothing when its
+# text isn't found (docs/MISTAKES_FIXED.md). Files xargs feeds it have no name here, so they count as the repo's.
 def sed_in_place(line):
     for command in commands_run(line):
         words = command.words
@@ -339,8 +332,8 @@ def sed_in_place(line):
             if not any(word.startswith(("-e", "-f", "--expression", "--file")) for word in options):
                 files = files[1:]  # the first is sed's script
         if any(in_repo(file) for file in files) or not files:
-            return ("sed -i turns CRLF files into LF and is silent when its text isn't found: change the repo's files "
-                    "with Edit. A file elsewhere is named by its full path.")
+            return ("sed -i is silent when its text isn't found: change the repo's files with Edit. A file elsewhere is named "
+                    "by its full path.")
     return None
 
 
@@ -618,21 +611,11 @@ def vanished_reminder(vanished):
             f"put back or move to its home what still holds; tell the user what was dropped and why.")
 
 
-# Whether a file lives in one of the repo's CRLF folders.
-def wants_crlf(path, root):
-    try:
-        relative = Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
-    except ValueError:
-        return False
-    return not relative.startswith(LF_FOLDER) and any(relative.startswith(folder + "/") for folder in CRLF_FOLDERS)
-
-
-# The bytes with every bare LF made CRLF, or None when nothing changes or the file is binary.
-def with_crlf(data):
-    if b"\x00" in data:
+# The bytes with every CRLF made LF, or None when nothing changes or the file is binary.
+def with_lf(data):
+    if b"\x00" in data or b"\r\n" not in data:
         return None
-    converted = re.sub(rb"(?<!\r)\n", b"\r\n", data)
-    return None if converted == data else converted
+    return data.replace(b"\r\n", b"\n")
 
 
 # The process ids among (pid, command line) pairs that are Claude's own game copies.
@@ -899,13 +882,13 @@ def check_edit(event):
         block(problem)
 
 
-# The line-endings check: rewrites a just-written file in a CRLF folder with CRLF endings.
+# The line-endings check: gives a just-written file of the project LF endings (CLAUDE.md rule 10).
 def check_line_endings(event):
     path = Path(event.get("tool_input", {}).get("file_path", ""))
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or REPO_ROOT)  # not the event's cwd: the shell's folder after a cd
-    if not path.is_file() or not wants_crlf(path, root):
+    if not path.is_file() or not path.resolve().is_relative_to(root.resolve()):
         return
-    converted = with_crlf(path.read_bytes())
+    converted = with_lf(path.read_bytes())
     if converted is not None:
         path.write_bytes(converted)
 
