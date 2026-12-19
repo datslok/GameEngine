@@ -28,3 +28,9 @@
   - **What others do:** [Godot](https://github.com/godotengine/godot/blob/master/.gitattributes) and [Flax](https://github.com/FlaxEngine/FlaxEngine/blob/master/.gitattributes) have LF everywhere, [Bevy](https://github.com/bevyengine/bevy/blob/main/.gitattributes) for code and shaders; [Jolt](https://github.com/jrouwe/JoltPhysics/blob/master/.gitattributes) leaves it to each PC's git.
   - **One file was CRLF in git too:** `src/scene/culling.h` ended in a carriage return alone, so git took it for a binary file and never converted it. Its whole text shows as changed in this branch's commit.
   - **Kept:** readers that accept CRLF (`settings.cfg`, the star catalogue, the command socket), as a player's file may have it.
+- `close-phase-24` (Dec 19 2026): the docs review at the phase's end.
+  - **Measurements out of the architecture files,** each already in this log (`velocity-in-main-pass`; phase 21's probe, twig and virtual shadow numbers), but the hooks' own time: about 80 ms a shell command, 150 ms a `git commit`, 300 ms with the docs read.
+  - **A date moved here:** Passes "Twigs" is on by default by the user's choice, Nov 22 2026.
+  - **A stale name:** the forest trees' `cardNormalShare` has been `foliageFacingShare` since the twigs' shaders share it.
+  - **The guide** gained a chapter on building, and planted bugs and tests side by side in the one on testing.
+  - **Left as they are,** the report's other warnings: settings' values, and numbers that are part of how a thing works (1980-01-01 in an anonymous package).

@@ -38,7 +38,7 @@ python -I tools/run.py --name "Python tests" -- python -I -B tools/python_tests.
 | | C++ (`cpp_tests.py`) | Python (`python_tests.py`) |
 |---|---|---|
 | A test runs in | A process of its own (`tests.exe --only`) | The lane's worker, kept for test after test |
-| Why | A failed `assert` ends the process; starting one takes 17 ms | Loading the files takes longer than most tests |
+| Why | A failed `assert` ends the process, and starting one is quick | Loading the files takes longer than most tests |
 | Tests found by | `tests.exe --list`, the routine ones | Every `tools/**/test_*.py`; a file that cannot be loaded fails the run |
 
 - **The worker** gets names on its input and answers `passed` or `failed`. What tests print goes to a file instead, so it is never taken for an answer. A worker that ended or was stopped is replaced at the next test.

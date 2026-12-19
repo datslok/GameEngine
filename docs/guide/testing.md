@@ -1,6 +1,6 @@
 # Testing
 
-How the engine checks itself: the CPU unit tests, the determinism check, golden images, the GPU test tier, and the test that keeps the docs honest.
+How the engine checks itself: the CPU unit tests, the determinism check, golden images, the GPU test tier, and the check that keeps the docs honest.
 
 The rule of thumb behind all of it: each layer catches what the one below cannot. Unit tests check the maths; the GPU tier checks that the shaders compute the same maths; golden images check whole pictures; and the eye, in the running game, checks what no number captures. The exact files, tolerances and tables are in [the testing reference](../architecture/testing.md); the steps for writing a test are in `tests/CLAUDE.md`.
 
@@ -11,6 +11,8 @@ The tests are plain C++: one file per area in `tests/`, each with a `testXxx()` 
 That last constraint shapes the code. Anything worth testing is pulled out of the renderer into **pure functions**, functions whose result depends only on their arguments: `packLighting` (lights into the GPU's records), `packMaterial`, `normalMatrix`, `toGpuDepthRange`, `generateSmoothNormals`. The GPU code then only copies their results into buffers. Games are written the same way, never touching the window or the renderer, so a test can build a whole game and run it headless.
 
 **Tests first.** Each feature starts with a test that fails, then the code that makes it pass. A failing test proves the test can fail; one written after the code may pass for the wrong reason.
+
+**Planted bugs.** Once a test passes, it is tried the other way round: a bug is put into the code on purpose (a comparison flipped, a term dropped) to see whether the test notices. A test no bug can fail checks nothing, however green it looks. It is the same as calibrating an instrument: before believing a detector that reads zero, show it something. `tools/plant_bugs.py` compiles each bug apart from the real source, so a crash halfway leaves nothing broken behind ([bug-planting.md](../architecture/bug-planting.md)).
 
 `tests/test_main.cpp` registers every test and runs them in three groups:
 
@@ -23,6 +25,16 @@ That last constraint shapes the code. Anything worth testing is pulled out of th
 The release build is the routine run: it is much faster, and `-O2` exposes bugs and warnings `-O0` hides. Both builds keep `assert` working (never `-DNDEBUG`, which would turn every check into nothing). The whole suite goes through `tools/visible_tests.ps1`, which shows its progress in a window, runs the tools' Python tests too, and only checks the docs when nothing else changed.
 
 Shared helpers keep test files short: small physics levels in `tests/test_levels.h`, driving the demo headless in `tests/demo_helpers.h`, one job system for every game a test builds in `tests/test_jobs.h`.
+
+### Side by side
+
+The tests run several at once, a **lane** a core. With m lanes, the whole suite can never end sooner than
+
+  max(longest test, total time / m),
+
+since one test is not split, and the lanes together have only so much time to give. The order matters too: a long test started last runs on alone while the other lanes stand idle. So the longest go first, by how long each took last time. Graham proved in 1969 that this simple rule is never worse than 4/3 of the best possible order, though finding the best one is a hard problem (NP-hard).
+
+Each C++ test is a process of its own, as a failed `assert` ends the whole process and would take the other tests with it. Each lane also gets its own temporary folder, so two tests that write a file of the same name never meet.
 
 ### Comparing floats
 

@@ -89,7 +89,6 @@ After the pages are given room, with the casters culled; every drawn page (`virt
 - **Each frame:** cleared by `vkCmdClearColorImage` to the far depth's word, then drawn with no attachments (the pool's size as the render area); `virtual_shadow_atomic.frag` runs `imageAtomicMax` of `virtualShadowAtomicDepth(gl_FragCoord.z)` at its texel, the cut-outs' test first behind its constant (`cut_out_prepass.glsl`). States: `TransferDestination`, `FragmentStorage`, `FragmentRead`.
 - **The word:** the reversed depth's float bits, clamped to 0-1 as the depth target clamps, -0 made 0. Bits of floats from 0 up order as the floats, so the largest word is the nearest surface, what GREATER keeps, whatever the order; read through the float view, the bits are the depth.
 - **Cost:** a memory atomic for every covered fragment, queued where fragments stack on a texel (crowns about 100); the depth test rejects behind the nearest early. Both timed as VSMDRAW; F4's `VSM DRAWN` line ends `ATOMICS` while drawn so.
-- **Measured (home PC, release, VSMDRAW ms, depth test / atomics):** rim 9.3 / 7.0, ring 15.8 / 12.0, wall 24.7-25.3 / 15.0-15.7, trees 17.6 / 11.6, for 36-103 M triangles in 0.6-1.7 M pairs: both far past the cascades' 3.8-5.4 ms.
 - A 1 x 1 `R32_UINT` stand-in fills binding 62 while the depth test draws: no shader that runs then reads it.
 
 ## The main pass reading the pages (4c-iii)
