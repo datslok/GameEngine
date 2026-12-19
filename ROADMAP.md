@@ -481,14 +481,14 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] CMake beside the makefile: each file's compile command compared, the machine code too, full builds timed
   - [x] The switch: the makefile only short names for CMake; scripts, packaging, docs and skills follow
 - [x] A shared tool plants bugs, side by side, with no real file touched; five verdicts (`plant-tool`, `bug-planting.md`)
-- [ ] Tests and builds as quick as they can be, each step planned by itself
+- [x] Tests and builds as quick as they can be, each step planned by itself
   - [x] The hook tests' git repo built once and copied for each test (`hook-repo-copied`)
   - [x] The tests side by side, C++ and Python, the longest first, a temp folder each (`tests-side-by-side`, `test-lanes.md`)
   - [x] The longest tests share what they build: one valley, one set of loaded files (`tests-share-builds`, `test-lanes.md`)
   - [x] A smaller valley for the forest tests: fewer palm variants, smaller tree cards (`smaller-test-valley`)
   - [x] A faster linker (`lld`) for every build (`lld-linker`, `build.md`)
 - [x] The suite runs the Python tests too, and only the docs check when only docs changed (`whole-suite`, `test-lanes.md`)
-- [ ] Decide: LF line endings everywhere, in place of CRLF
+- [x] LF line endings everywhere, in place of CRLF (`lf-endings`, `build.md`)
 
 **Milestone:** each rule a script can check is checked by one, each with a test seen to fail, and a session starts and ends by the skills.
 
@@ -589,7 +589,7 @@ Shadows and levels without popping, at a cost that grows with the screen, not th
 Added Nov 27 2026, the first review of the code since phase 0: code a human reads easily, builds on easily, with sensible names. Agreed with the user: 1TBS with every brace at the end of its line, functions included; no line-length limit; one idea per line (a group of like declarations may share one); density only for speed, with a `// Speed:` comment saying why. No behaviour changes: the suite and the simulation hash stay the same. Research and the checklist: `docs/research/CODE_STYLE.md`.
 
 - [ ] Research: shipped style guides (C++ Core Guidelines, Google, LLVM, Unreal, id) and the checklist
-- [ ] The standard: `.clang-format` (braces, spacing, CRLF, no column limit), a format check in the suite, a style rule
+- [ ] The standard: `.clang-format` (braces, spacing, LF, no column limit), a format check in the suite, a style rule
 - [ ] One formatting-only commit over all code, listed in `.git-blame-ignore-revs`; aligned tables kept as written
 - [ ] One small folder (`math/` or `physics/`) reviewed and fixed first, read by the user to agree on taste
 - [ ] The rest folder by folder from the lowest layer up to `render/` and `games/`, a branch each

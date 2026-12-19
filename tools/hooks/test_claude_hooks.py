@@ -217,7 +217,7 @@ class CommandLines(unittest.TestCase):
         self.assertEqual([command.after_success for command in commands], [False, True, True, False, False, False])
 
 
-# sed -i turned CRLF files into LF twice (docs/MISTAKES.md).
+# sed -i says nothing when its text isn't found.
 class SedInPlace(unittest.TestCase):
     def test_repo_files_are_refused(self):
         root = claude_hooks.REPO_ROOT.as_posix()
@@ -336,23 +336,27 @@ class Discarding(unittest.TestCase):
 
 
 class LineEndings(unittest.TestCase):
-    ROOT = Path("E:/Code/GameEngine")
-
-    # Source folders are CRLF; README.md and other root files keep what they have.
-    def test_folders(self):
-        for path in ["src/render/a.cpp", "tests/a_test.cpp", "assets/shaders/a.glsl", "tools/hooks/a.py"]:
-            self.assertTrue(claude_hooks.wants_crlf(self.ROOT / path, self.ROOT), path)
-        for path in ["README.md", "ROADMAP.md", "assets/models/a.obj", "docs/a.md"]:
-            self.assertFalse(claude_hooks.wants_crlf(self.ROOT / path, self.ROOT), path)
-        self.assertFalse(claude_hooks.wants_crlf(Path("C:/elsewhere/src/a.cpp"), self.ROOT))
-        # sh reads a carriage return as part of the command, so git's hooks stay LF.
-        self.assertFalse(claude_hooks.wants_crlf(self.ROOT / "tools/githooks/pre-commit", self.ROOT))
-
-    # Bare LF becomes CRLF; existing CRLF is left alone; binary files are not touched.
+    # CRLF becomes LF; a carriage return alone is left, as no line ends there; binary files are not touched.
     def test_conversion(self):
-        self.assertEqual(claude_hooks.with_crlf(b"a\nb\r\nc\n"), b"a\r\nb\r\nc\r\n")
-        self.assertIsNone(claude_hooks.with_crlf(b"a\r\nb\r\n"))
-        self.assertIsNone(claude_hooks.with_crlf(b"\x00\x01\n"))
+        self.assertEqual(claude_hooks.with_lf(b"a\r\nb\rb\nc\r\n"), b"a\nb\rb\nc\n")
+        self.assertIsNone(claude_hooks.with_lf(b"a\nb\rc\n"))
+        self.assertIsNone(claude_hooks.with_lf(b"\x00\x01\r\n"))
+
+    # Every tracked text file is LF, and git gives it so on any PC. Git alone misses a CRLF file holding a carriage
+    # return by itself: it takes that for a binary file, as it did src/scene/culling.h.
+    def test_the_repo_is_lf(self):
+        root = claude_hooks.REPO_ROOT
+
+        def listed(*words, given=None):
+            return subprocess.run(["git", *words], cwd=root, input=given, capture_output=True, check=True).stdout
+
+        names = listed("ls-files", "-z")
+        files = [name for name in names.decode("utf-8").split("\0") if name and (root / name).is_file()]
+        self.assertGreater(len(files), 1000)
+        with_returns = [name for name in files if b"\r" in (data := (root / name).read_bytes()) and b"\0" not in data]
+        self.assertEqual(with_returns, [], "carriage returns: write these files with LF")
+        endings = listed("check-attr", "-z", "--stdin", "eol", given=names).decode("utf-8").split("\0")[2::3]
+        self.assertEqual(set(endings), {"lf"})
 
 
 class LeftoverGames(unittest.TestCase):
@@ -442,17 +446,20 @@ class EndToEnd(unittest.TestCase):
         decision = json.loads(asked.stdout)["hookSpecificOutput"]
         self.assertEqual((decision["hookEventName"], decision["permissionDecision"]), ("PreToolUse", "ask"))
 
-    # The line-ending hook rewrites a written file in a CRLF folder, measured from the project's root, not from the
-    # shell's folder (a cd into src leaves the shell there).
+    # The line-ending hook rewrites a written file anywhere in the project, measured from its root, not from the shell's
+    # folder (a cd into src leaves the shell there); a file outside it keeps its endings.
     def test_line_endings_hook(self):
         with tempfile.TemporaryDirectory() as folder:
-            source = Path(folder) / "src" / "a.cpp"
-            source.parent.mkdir()
-            source.write_bytes(b"int a;\nint b;\n")
-            result = run_hook("line-endings", {"tool_name": "Write", "cwd": str(source.parent),
-                                               "tool_input": {"file_path": str(source)}}, project=folder)
-            self.assertEqual(result.returncode, 0)
-            self.assertEqual(source.read_bytes(), b"int a;\r\nint b;\r\n")
+            project = Path(folder) / "project"
+            for path, expected in [("project/src/a.cpp", b"a\nb\n"), ("project/README.md", b"a\nb\n"),
+                                   ("project/docs/a.md", b"a\nb\n"), ("elsewhere/a.cpp", b"a\r\nb\r\n")]:
+                file = Path(folder) / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"a\r\nb\r\n")
+                result = run_hook("line-endings", {"tool_name": "Write", "cwd": str(project / "src"),
+                                                   "tool_input": {"file_path": str(file)}}, project=project)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(file.read_bytes(), expected, path)
 
     # The process listing finds a live process by its command line (a stand-in named like the check asks).
     def test_process_listing(self):
