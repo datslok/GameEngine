@@ -1,6 +1,6 @@
 # Tests side by side
 
-Covers: `tools/lanes.py`, `tools/test_lanes.py`, `tools/cpp_tests.py`, `tools/python_tests.py`, `tools/programs.py`, `tools/visible_tests.ps1`
+Covers: `tools/lanes.py`, `tools/test_lanes.py`, `tools/cpp_tests.py`, `tools/python_tests.py`, `tools/programs.py`, `tools/suite.py`, `tools/test_suite.py`, `tools/visible_tests.ps1`
 
 The routine C++ tests and the Python tools' tests run several at once, a test a lane.
 
@@ -10,6 +10,21 @@ python -I tools/run.py --name "Python tests" -- python -I -B tools/python_tests.
 ```
 
 `make test` runs the C++ ones too, in the order listed, as only the starter (`progress-window.md`) keeps times.
+
+## What the suite runs
+
+`visible_tests.ps1` hands over to `tools/suite.py`, which prints what it chose and why:
+
+| When | Runs |
+|---|---|
+| Only `.md` files changed on the branch | The docs check alone, as no test reads the docs |
+| Anything else | The release build, the C++ tests, the Python tests |
+| `-Build debug` | The debug build and its C++ tests: the Python tests are the same in both builds |
+| `-Arguments` | The build and `tests.exe` with those words, one by one |
+
+- **What changed** is told from the merge base, where the branch left `main`, so others' work merged since doesn't count. Uncommitted and new files do, and a rename counts under both names.
+- **Unclear means everything:** on `main`, on no branch, with nothing changed, or when git fails.
+- **A failed build stops the suite;** after a failed C++ test the Python tests still run. The last line names the jobs that failed, and the exit code is the first one's.
 
 ## How it works
 

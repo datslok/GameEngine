@@ -13,7 +13,7 @@ The starter prints what the command prints, keeps it in `build/runs/<name>-<proc
 
 - **Below normal priority,** which the command's processes inherit, so a call or a game keeps the CPU. `--normal-priority` for a command that measures time (the yardsticks).
 - **A hook** refuses Claude's builds, tests and background commands without it (`build.md`, "Claude Code hooks").
-- **The suite** (`tools/visible_tests.ps1`) is two jobs, the build and the tests (`test-lanes.md`).
+- **The suite** (`tools/visible_tests.ps1`) is a job each for the build, the C++ tests and the Python tests (`test-lanes.md`).
 
 ## Telling progress
 

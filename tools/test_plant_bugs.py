@@ -326,6 +326,9 @@ int main(int count, char** words) {
 
     def setUp(self):
         super().setUp()
+        self.make_program()
+
+    def make_program(self):
         self.write("CMakeLists.txt", self.CMAKE)
         shutil.copy(Path(__file__).resolve().parent.parent / "CMakePresets.json", self.root)
         self.write("src/math/one.h", "#pragma once\r\ninline int one() {\r\n    return 1;\r\n}\r\nint a();\r\nint b();\r\n")
@@ -365,6 +368,12 @@ int main(int count, char** words) {
         self.assertEqual(code, 1)
         self.assertIn("BUILD FAILED: header", output)
         self.assertIn("reads the real", output)
+
+    # Also when the repo's folder ends as the bug's folder is named (0): the suite failed when a temp folder did.
+    def test_a_repo_named_like_a_bugs_folder_is_told_apart(self):
+        self.root = self.root / "repo0"
+        self.make_program()
+        self.test_a_header_read_from_its_own_folder_is_told()
 
     def test_a_file_the_tests_do_not_hold_is_refused(self):
         self.write("src/math/unused.h", "int unused();\n")
