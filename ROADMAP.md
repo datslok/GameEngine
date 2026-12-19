@@ -487,8 +487,7 @@ The rules, skills, hooks and checks of the user's language project, which starte
   - [x] The longest tests share what they build: one valley, one set of loaded files (`tests-share-builds`, `test-lanes.md`)
   - [x] A smaller valley for the forest tests: fewer palm variants, smaller tree cards (`smaller-test-valley`)
   - [x] A faster linker (`lld`) for every build (`lld-linker`, `build.md`)
-  - [ ] The files slowest to compile split up (`vulkan_renderer.cpp`): tried by compile time and undone (`tools-3.md`, `split-renderer`); on hold
-- [ ] The suite runs the Python tests too, and only the docs check when only docs changed
+- [x] The suite runs the Python tests too, and only the docs check when only docs changed (`whole-suite`, `test-lanes.md`)
 - [ ] Decide: LF line endings everywhere, in place of CRLF
 
 **Milestone:** each rule a script can check is checked by one, each with a test seen to fail, and a session starts and ends by the skills.

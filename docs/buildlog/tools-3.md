@@ -15,3 +15,9 @@
   - **What it gave:** 3.9 to 7.8 s a file in debug in place of 16.5 s, for 45 s more compiling in a full build.
   - **What it did not:** it stayed one class. Of about 216 data members, about 42 were used by one file alone, the constructor's aside; `drawScene`, 1306 lines, used about 128.
   - **Where the time goes,** debug, each compiled alone, whole and headers only: `vulkan_renderer.cpp` 15.6 s and 3.5 s, `forest_game.cpp` 10.2 and 1.8, `application.cpp` 7.4 and 4.2, `golden_capture.cpp` 5.7 and 4.2, `debug_ui.cpp` 4.4 and 3.8.
+- `whole-suite` (Dec 19 2026): the suite runs the Python tests too, and the docs check alone when a branch changed only docs; how: `docs/architecture/test-lanes.md`. From Caracal's `tools/docs_only.py`.
+  - **Why:** the hooks' own tests were run by nothing, and a branch of text alone built and tested everything.
+  - **In Python, no longer in the script:** there the choice can be tested, on small git repos, with a stand-in for the starter.
+  - **The debug build asked for by name** runs its C++ tests also when only docs changed.
+  - **Left out:** the Python tests alone when only tools changed, as tools also drive the C++ build and tests; Caracal's `--nothing-new`, which refuses a run on an unchanged `main`.
+  - **Planted bugs caught: 17 of 17,** one missed at first: the compiler's folder was already on the planting tool's own `PATH`, so the test now starts without it.

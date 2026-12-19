@@ -12,7 +12,7 @@ From PowerShell, prefix build commands with `$env:PATH = "C:\msys64\ucrt64\bin;C
 |---|---|
 | `make` / `make release` | Debug `build/game.exe` / `-O2` `build/release/game.exe`, plus shaders |
 | `make run` / `make run-release` | Build and run; `GAME=<name>` picks the game (light lab by default) |
-| `powershell -File tools/visible_tests.ps1` | The routine suite, release, in a window the user sees (`-Build debug`, `-Arguments --times`) |
+| `powershell -File tools/visible_tests.ps1` | The suite in a window the user sees: release build, C++ and Python tests; the docs check alone when only docs changed (`-Build debug`, `-Arguments --times`) |
 | `make test-slow`, `test-parked`, `yardstick*`, `golden*`, `gputest` | Only when the user asks: `tests/CLAUDE.md`, `src/cloth/CLAUDE.md`, `golden` skill |
 
 CMake, flags, dependencies, packaging: `docs/architecture/build.md`.

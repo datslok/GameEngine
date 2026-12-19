@@ -27,7 +27,7 @@ Each file's `Covers:` line names the code it describes (the pre-commit reminder 
 | Testing | `docs/architecture/testing.md` (golden images, GPU tests of shader libraries) |
 | Checks before a commit | `docs/architecture/docs-check.md` (the docs kept true and small), `docs/architecture/personal-check.md` (personal details kept out) |
 | Planting bugs to check the tests | `docs/architecture/bug-planting.md` (the tool, the bugs file, the verdicts) |
-| Running the tests side by side | `docs/architecture/test-lanes.md` (the lanes, their order, what a failure or a hung test does) |
+| Running the tests side by side | `docs/architecture/test-lanes.md` (what the suite runs, the lanes, their order, what a failure or a hung test does) |
 | Showing slow commands' progress | `docs/architecture/progress-window.md` (the starter, the window, how a command tells its progress) |
 | Renderer | `docs/architecture/renderer.md` (pass order, `VulkanRenderer`), `docs/architecture/renderer-sdl-conventions.md` (kept from SDL_GPU), `docs/architecture/gpu-scene.md`, `docs/architecture/depth.md`, `docs/architecture/gpu-driven.md`, `docs/architecture/mesh-clusters.md`, `docs/architecture/twig-drawing.md`, `docs/architecture/gpu-timing.md` |
 | Lights and shadows | `docs/architecture/lights.md`, `docs/architecture/clustered-shading.md`, `docs/architecture/lights-and-shadow-atlas.md`, `docs/architecture/sun-shadows.md` (cascades, contact shadows), `docs/architecture/virtual-shadows.md` (the sun's virtual shadow maps, phase 21 stage 4), `docs/architecture/virtual-shadow-rays.md` (their soft shadows, 4d) |

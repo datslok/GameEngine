@@ -20,7 +20,7 @@ That last constraint shapes the code. Anything worth testing is pulled out of th
 | Slow | `make test-slow` | A few cloth solver tests that take many seconds and guard rarely changed code |
 | Parked | `make test-parked` | Work on hold (the light probes, the cloth): left out of the routine run until it resumes |
 
-The release build is the routine run: it is much faster, and `-O2` exposes bugs and warnings `-O0` hides. Both builds keep `assert` working (never `-DNDEBUG`, which would turn every check into nothing). Run by an AI, the suite goes through `tools/visible_tests.ps1`, which shows its progress in a window.
+The release build is the routine run: it is much faster, and `-O2` exposes bugs and warnings `-O0` hides. Both builds keep `assert` working (never `-DNDEBUG`, which would turn every check into nothing). The whole suite goes through `tools/visible_tests.ps1`, which shows its progress in a window, runs the tools' Python tests too, and only checks the docs when nothing else changed.
 
 Shared helpers keep test files short: small physics levels in `tests/test_levels.h`, driving the demo headless in `tests/demo_helpers.h`, one job system for every game a test builds in `tests/test_jobs.h`.
 
