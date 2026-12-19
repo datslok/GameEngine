@@ -21,3 +21,4 @@
   - **The debug build asked for by name** runs its C++ tests also when only docs changed.
   - **Left out:** the Python tests alone when only tools changed, as tools also drive the C++ build and tests; Caracal's `--nothing-new`, which refuses a run on an unchanged `main`.
   - **Planted bugs caught: 17 of 17,** one missed at first: the compiler's folder was already on the planting tool's own `PATH`, so the test now starts without it.
+  - **Found by the suite's first run:** the planting tool took the real header for its stand-in when the repo's path ended as the bug's folder is named (`0`), which a test's temp folder does 1 time in 37. The bug was then called caught, not `BUILD FAILED`. Such a path is now a test.

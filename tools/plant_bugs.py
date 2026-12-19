@@ -238,7 +238,8 @@ class CppProgram:
             command = (f'{program} "-I{(folder / "src").as_posix()}" {rest[:rest.rindex(" -o ")]} -g0 -MMD -MF "{new}.d" '
                        f'"-fmacro-prefix-map={folder.as_posix()}/=" -o "{new}" -c "{source.as_posix()}"')
             code, output = self.programs.run(command, self.build, self.environment)
-            if code == 0 and f"{folder.name}/{bug.file}" not in Path(f"{new}.d").read_text(encoding="utf-8").replace("\\", "/"):
+            # With the run's own folder before the bug's, which is only a number: the repo's path may end in that too.
+            if code == 0 and f"{folder.parent.name}/{folder.name}/{bug.file}" not in Path(f"{new}.d").read_text(encoding="utf-8").replace("\\", "/"):
                 code, output = 1, f"error: {entry['file']} reads the real {bug.file}, not through src/"
             if code != 0:
                 failed.set()
