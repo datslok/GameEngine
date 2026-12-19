@@ -300,6 +300,7 @@ class CppBugs(SmallRepo):
 project(Small LANGUAGES CXX)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_SOURCE_DIR}/build")
 add_compile_options("-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
+add_link_options("-Wl,--stack,3145728")
 include_directories("${CMAKE_SOURCE_DIR}/src")
 add_library(engine OBJECT src/math/a.cpp src/math/b.cpp)
 add_executable(tests EXCLUDE_FROM_ALL tests/main.cpp)
@@ -313,6 +314,9 @@ target_link_libraries(gputests PRIVATE engine)
 #include <cstring>
 int main(int count, char** words) {
     if (count != 3 || std::strcmp(words[2], "testOne")) return 1;
+    ULONG_PTR low = 0, high = 0;
+    GetCurrentThreadStackLimits(&low, &high);
+    assert(high - low == 3145728);
     WSADATA data;
     WSAStartup(0x202, &data);
     assert(a() == b());
@@ -338,7 +342,8 @@ int main(int count, char** words) {
         return f"== {name}\nfile: {file}\nexpect: not 1\n--- old\n{old}\n--- new\n{new}\n"
 
     # A bug in one source, in a header (every file reading it must get it, or a() and b() disagree), one that doesn't
-    # compile, one that breaks the program and one that changes nothing; no source changes.
+    # compile, one that breaks the program and one that changes nothing; no source changes. The one that changes nothing
+    # would be caught by the stack's size if the program were not linked with the project's own options.
     def test_sources_and_headers(self):
         before = sources(self.root)
         code, output = run_bugs(self.root, self.HEAD

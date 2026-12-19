@@ -1,6 +1,6 @@
-# Build log: Tools outside the phases (part 1 of 2)
+# Build log: Tools outside the phases (part 1 of 3)
 
-## Tools outside the phases (part 1 of 2)
+## Tools outside the phases (part 1 of 3)
 
 - `loading-screen` (Nov 11 2026): pipelines compiled on every core, with a loading screen. The user: "the game takes a very long time to respond after a fresh build", then "can we have a screen that says building shaders and a loading bar or something like that, rather than it just not responding for a min".
   - **Why:** after a build that changes the shaders the driver compiles every pipeline again, and the renderer made them one after another on the main thread before the first frame, the window not answering meanwhile.

@@ -111,15 +111,33 @@ ANONYMOUS_ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 
 def clear_build_time(exe: Path) -> None:
     """
-    For --anonymous: zero the time the linker stamped into the exe's header, so the exe does not say when it was
-    built. Windows does not use the stamp to run the program. Its place: the 4-byte offset at 0x3C points to the
-    "PE\\0\\0" signature, which is followed by the machine type (2 bytes), the section count (2) and then the stamp (4).
+    For --anonymous: zero the times the linker and strip stamped into the exe, so it does not say when it was built.
+    Windows does not use them to run the program. The first is in the header: the 4-byte offset at 0x3C points to the
+    "PE\\0\\0" signature, followed by the machine type (2 bytes), the section count (2) and then the stamp (4). lld writes
+    another in each entry of the debug directory, a small table that says where debug information is.
     """
     data = bytearray(exe.read_bytes())
-    header = int.from_bytes(data[0x3C:0x40], "little")
+
+    def number(place: int, size: int = 4) -> int:
+        return int.from_bytes(data[place:place + size], "little")
+
+    header = number(0x3C)
     if data[header:header + 4] != b"PE\0\0":
         raise PackagingError(f"{exe} does not look like a Windows exe")
     data[header + 8:header + 12] = bytes(4)
+
+    # The optional header lists the tables from byte 112 (64-bit programs), 8 bytes each: address in memory and size. The
+    # debug directory is number 6.
+    optional = header + 24
+    address, size = number(optional + 112 + 6 * 8), number(optional + 112 + 6 * 8 + 4)
+    # The sections' headers, 40 bytes each, come after it and say where in the file each stretch of memory is kept.
+    sections = optional + number(header + 20, 2)
+    for section in range(sections, sections + 40 * number(header + 6, 2), 40):
+        start, kept, place = number(section + 12), number(section + 16), number(section + 20)
+        if size and start <= address < start + kept:
+            # Entries of 28 bytes, the stamp at byte 4.
+            for entry in range(place + address - start, place + address - start + size, 28):
+                data[entry + 4:entry + 8] = bytes(4)
     exe.write_bytes(data)
 
 

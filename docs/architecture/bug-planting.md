@@ -50,9 +50,9 @@ expect: twice the tolerance is accepted
 
 No file of the repo is changed, so a killed run leaves no bug behind.
 
-- `tests.exe` is built first, as it is. Its objects and libraries are read from the file CMake writes for Ninja, the compile commands from `compile_commands.json`, and what reads each file from `ninja -t deps`.
+- `tests.exe` is built first, as it is. Its objects, libraries and link options are read from the file CMake writes for Ninja, the compile commands from `compile_commands.json`, and what reads each file from `ninja -t deps`.
 - Only the objects that read the planted file are compiled again, into the bug's own folder. A `src/` there holding that file alone comes first among the include folders, so it stands in for the real one.
-- They are linked with the other objects as built, by `lld` (the usual linker when it is missing), without debug symbols.
+- They are linked with the other objects as built, by the project's own linker and options (`build.md`), without debug symbols.
 - A header included without its folder would be found beside its reader, past the stand-in. The compiler's own list of files read shows it, and the bug is `BUILD FAILED`, never `MISSED`.
 
 ## Side by side

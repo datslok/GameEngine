@@ -42,3 +42,4 @@ Split into files of about 28 KB at entry boundaries, the text unchanged. New ent
 | `docs/buildlog/phase-21-3.md` | Phase 21: Virtual geometry and virtual shadow maps (Nov 21 2026 onwards) (part 3 of 3) |
 | `docs/buildlog/tools-1.md` | Tools outside the phases (part 1 of 3) |
 | `docs/buildlog/tools-2.md` | Tools outside the phases (part 2 of 3) |
+| `docs/buildlog/tools-3.md` | Tools outside the phases (part 3 of 3) |

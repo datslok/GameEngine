@@ -1,6 +1,6 @@
 # Build
 
-Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`
+Covers: `makefile`, `CMakeLists.txt`, `CMakePresets.json`, `tools/package_demo.py`, `tools/test_package_demo.py`, `tools/hooks/`, `tools/fetch_streamline.py`
 
 CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the makefile gives both short names.
 
@@ -19,6 +19,9 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 - **Parallel on every core** (`make JOBS=1` to override).
 - **One build folder for both builds** (the "Ninja Multi-Config" generator), so they share one record of the shaders. With a folder each, every shader would compile again at each switch between them, as each sees the other's newer file.
 - **Flags** are set for C and C++ each, since CMake's own hold `-DNDEBUG` for a release. A file with flags of its own (`add_flags`) that does not exist stops the configuring, so a renamed file can't lose them.
+- **Linked by `lld`** (`CMAKE_LINKER_TYPE`), 3 to 8 times as fast as GCC's usual linker. Linking costs by the size of the whole program, at every change.
+  - Without it, configuring stops and names the package: another linker would make another program of the same sources.
+  - **2 MB of stack for every thread** (`--stack`), the usual linker's size: `lld`'s own is 1 MB. `tests/program_stack_test.cpp` reads what a running program got.
 - **File names in asserts** stay relative to the repo (`-fmacro-prefix-map`), as CMake gives the compiler full paths.
 - **External C:** MikkTSpace, volk and bc7enc's encoder with `gcc -std=c99`; Dear ImGui and the other vendored C++ with `-Warray-bounds` off for their files only.
 - **Editors** find every file's command in `build/cmake/compile_commands.json`.
@@ -45,7 +48,7 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 
 | Library | Where | Note |
 |---|---|---|
-| SDL3, SDL3_image, glslc (`shaderc`), Vulkan headers, validation layers | MSYS2 | Install: `README.md` |
+| lld, SDL3, SDL3_image, glslc (`shaderc`), Vulkan headers, validation layers | MSYS2 | Install: `README.md` |
 | cgltf, MikkTSpace, meshoptimizer v1.3 (with `external/meshoptimizer/clusterlod.h`), Dear ImGui 1.92.9b (SDL3 and Vulkan backends) | `external/`, unmodified | |
 | bc7enc (BC7 encoder, C; decoder, C++; MIT or public domain) | `external/bc7enc`, unmodified | Commit in `VERSION.txt`; `-O2` in debug too |
 | volk, vk-bootstrap, VMA | `external/`, unmodified | Versions in each `VERSION.txt`, matched to MSYS2's Vulkan headers |
@@ -63,7 +66,8 @@ CMake says how the engine is built (`CMakeLists.txt`), Ninja builds it, and the 
 
 - The stripped release exe, DLLs found by following import tables with MSYS2 `objdump`, plus SDL3_image's decoder DLLs for the formats the assets use (loaded at run time, so invisible in import tables). Fails if an imported DLL is neither packaged nor part of Windows.
 - `assets/` without shader sources, and a README whose controls come from `README.md`'s `## Controls` (`readme_controls`).
-- `--anonymous`: `build/Demo.zip`, controls cut to their first phrase (`brief_action`), entries dated 1980-01-01, the PE timestamp zeroed (`clear_build_time`).
+- `--anonymous`: `build/Demo.zip`, controls cut to their first phrase (`brief_action`), entries dated 1980-01-01, both build times in the exe zeroed (`clear_build_time`): the PE header's, which `strip` writes, and the debug directory's, `lld`'s.
+- Tests: `tools/test_package_demo.py`, of the build times only, on a real small program.
 - Needs a real Python (`winget install Python.Python.3.13`); the `WindowsApps` one is a Store placeholder.
 
 ## Claude Code hooks

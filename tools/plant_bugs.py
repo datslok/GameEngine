@@ -194,12 +194,14 @@ class CppProgram:
     def path(self, text):
         return os.path.normcase(os.path.abspath(self.build / text))
 
-    # The objects and libraries tests.exe is linked from, out of the file CMake writes for Ninja.
+    # The objects, libraries and options tests.exe is linked with, out of the file CMake writes for Ninja.
     def read_link(self):
         text = (self.build / f"CMakeFiles/impl-{self.config}.ninja").read_text(encoding="utf-8")
         link = re.search(rf"^build [^\n]*: CXX_EXECUTABLE_LINKER__tests_{self.config} ([^\n|]*).*?\n\n", text, re.M | re.S)
         self.objects = [self.path(word.replace("$:", ":")) for word in link[1].split()]
         self.libraries = re.search(r"^  LINK_LIBRARIES = (.*)$", link[0], re.M)[1]
+        options = re.search(r"^  LINK_FLAGS = (.*)$", link[0], re.M)
+        self.link_options = options[1].split() if options else []
 
     # Which objects read each file, from the compiler's lists, which Ninja keeps.
     def read_includes(self):
@@ -249,12 +251,11 @@ class CppProgram:
         errors = "".join(output for _, output in results)
         return dict(made for made, _ in results if made), lines_with(errors, COMPILER_ERROR) or errors[-500:]
 
-    # Links the tests with some objects swapped. lld takes a tenth of the usual linker's time. Gives the errors, if any.
+    # Links the tests with some objects swapped, with the project's own linker and options. Gives the errors, if any.
     def link(self, swapped, folder):
         words = [f'"{Path(swapped.get(built, built)).as_posix()}"' for built in self.objects]
         (folder / "link.rsp").write_text("\n".join([*words, self.libraries]), encoding="utf-8")
-        linker = ["-fuse-ld=lld"] if shutil.which("ld.lld", path=self.environment["PATH"]) else []
-        code, output = self.programs.run([self.compiler, *linker, "-Wl,-S", "@link.rsp", "-o", "tests.exe"], folder,
+        code, output = self.programs.run([self.compiler, *self.link_options, "-Wl,-S", "@link.rsp", "-o", "tests.exe"], folder,
                                          self.environment)
         return "" if code == 0 else lines_with(output, COMPILER_ERROR) or output[-500:] or f"exit code {code}"
 

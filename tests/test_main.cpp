@@ -16,6 +16,7 @@ void testRasterizer();
 void testFilledTriangle();
 void testVec2();
 void testVec3();
+void testProgramStack();
 void testVec4();
 void testMat4();
 void testQuat();
@@ -330,6 +331,7 @@ const std::vector<NamedTest> routineTests{
     {"testFilledTriangle", testFilledTriangle},
     {"testVec2", testVec2},
     {"testVec3", testVec3},
+    {"testProgramStack", testProgramStack},
     {"testVec4", testVec4},
     {"testMat4", testMat4},
     {"testQuat", testQuat},

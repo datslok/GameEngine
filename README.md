@@ -60,6 +60,7 @@ Windows with **MSYS2** (UCRT64):
 |---|---|
 | [MSYS2](https://www.msys2.org/) | Shell, `make`, packages |
 | GCC with C++23 | Compiler |
+| lld | Linker |
 | SDL3, SDL3_image | Window, input, images |
 | shaderc (`glslc`) | GLSL to SPIR-V |
 | Vulkan headers and validation layers | The renderer, and checking it in debug builds |
@@ -76,6 +77,7 @@ Everything else is in `external/`. Only DLSS's DLLs need fetching.
    pacman -Syu --noconfirm
    pacman -S --needed make \
        mingw-w64-ucrt-x86_64-gcc \
+       mingw-w64-ucrt-x86_64-lld \
        mingw-w64-ucrt-x86_64-cmake \
        mingw-w64-ucrt-x86_64-ninja \
        mingw-w64-ucrt-x86_64-sdl3 \
